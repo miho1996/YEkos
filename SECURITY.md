@@ -1,6 +1,6 @@
 # Security policy
 
-YEkos is an **unaudited prototype**. Please don't store amounts you can't afford to lose.
+This policy covers the YEkos contracts in `contracts/`, the web app in `web/` and the watchtower bot.
 
 ## Reporting a vulnerability
 

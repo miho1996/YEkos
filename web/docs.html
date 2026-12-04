@@ -13,17 +13,17 @@
 <body>
 <header class="top">
   <nav class="nav mono">
-    <a class="logo" href="index.html" aria-label="YEkos home">
+    <a class="logo" href="/" aria-label="YEkos home">
       <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M3 3 L9 9 L15 3 M9 9 V16"/><circle cx="3" cy="3" r="1.3"/><circle cx="15" cy="3" r="1.3"/><circle cx="9" cy="16" r="1.3"/></svg>
     </a>
-    <a href="vault.html">Vault</a>
-    <a href="how.html">How it works</a>
-    <a href="security.html">Security</a>
-    <a href="docs.html" class="on">Docs</a>
+    <a href="/vault">Vault</a>
+    <a href="/how">How it works</a>
+    <a href="/security">Security</a>
+    <a href="/docs" class="on">Docs</a>
   </nav>
   <div class="right mono">
     <a class="gh" href="https://github.com/miho1996/YEkos" target="_blank" rel="noopener">GitHub</a>
-    <a class="pill" href="vault.html">Open vault</a>
+    <a class="pill" href="/vault">Open vault</a>
   </div>
 </header>
 <main class="page" style="position:relative">
@@ -35,7 +35,7 @@
 
 <h2 id="start">Quick start</h2>
 <ol class="list">
-  <li>Open the <a href="vault.html">Vault</a> page and connect a browser wallet (MetaMask, Rabby…). The app adds the Elysium network if your wallet doesn't have it. You need a little HYPE for gas.</li>
+  <li>Open the <a href="/vault">Vault</a> page and connect a browser wallet (MetaMask, Rabby…). The app adds the Elysium network if your wallet doesn't have it. You need a little HYPE for gas.</li>
   <li>Click <b>Generate new key set</b> and choose a password (12+ characters). It takes a few seconds. Download the key file and store it offline. The password is never stored: if you forget it, the file can't be opened.</li>
   <li>Click <b>New vault…</b>, optionally enter a guardian address, choose a time-lock and click <b>Deploy vault</b>.</li>
   <li>Deposit HYPE on the <b>Deposit</b> tab, or send any ERC-20 token to the vault address.</li>
@@ -165,11 +165,11 @@ node scripts/preflight.js                    # read-only simulation on Elysium</
 <h3>Can the YEkos team access my funds?</h3>
 <p>No. There is no admin key and no upgrade mechanism. Only your key file controls your vault.</p>
 
-<div class="next"><a href="security.html"><span>← Previous</span>Security</a><a class="r" href="vault.html"><span>Next →</span>Open the vault</a></div>
+<div class="next"><a href="/security"><span>← Previous</span>Security</a><a class="r" href="/vault"><span>Next →</span>Open the vault</a></div>
 </main>
 <footer class="foot mono">
-  <span>YEkos · prototype · Elysium 99901</span>
-  <span><a href="how.html">How it works</a><a href="security.html">Security</a><a href="docs.html">Docs</a><a href="legal.html">Legal</a></span>
+  <span>YEkos · Elysium 99901</span>
+  <span><a href="/how">How it works</a><a href="/security">Security</a><a href="/docs">Docs</a><a href="/legal">Legal</a></span>
 </footer>
 <script type="module" src="js/bg.js"></script>
 </body>
