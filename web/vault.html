@@ -11,7 +11,7 @@
 <style>
   .app { max-width: 1240px; margin: 0 auto; padding: 26px; display: grid; grid-template-columns: 340px 1fr; gap: 18px; align-items: start; }
   .side { display: flex; flex-direction: column; gap: 14px; position: sticky; top: 92px; }
-  .panel { border: 1px dashed var(--line); background: var(--panel); padding: 16px; }
+  .panel { border: 1px dashed var(--line); background: rgba(11,11,10,.74); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); padding: 16px; }
   .panel > .hd { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
   .panel > .hd .t { font-size: 11px; text-transform: uppercase; letter-spacing: .1em; color: var(--dim); }
   .panel > .hd .st { font-size: 10px; text-transform: uppercase; letter-spacing: .08em; }
@@ -44,11 +44,11 @@
   .bar { height: 3px; background: var(--line2); margin-top: 10px; overflow: hidden; }
   .bar i { display: block; height: 100%; width: 0; background: var(--fg); transition: width .2s; }
 
-  .empty { border: 1px dashed var(--line); min-height: 520px; display: grid; place-items: center; text-align: center; padding: 40px; position: relative; overflow: hidden; }
+  .empty { border: 1px dashed var(--line); background: rgba(8,8,7,.25); min-height: 520px; display: grid; place-items: center; text-align: center; padding: 40px; position: relative; overflow: hidden; }
   .empty img { width: 260px; opacity: .14; filter: grayscale(1); margin-bottom: 18px; }
   .empty h2 { border: 0; margin: 0 0 8px; padding: 0; }
 
-  .stats { display: grid; grid-template-columns: repeat(4, 1fr); border: 1px dashed var(--line); }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); border: 1px dashed var(--line); background: rgba(11,11,10,.74); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
   .stats > div { padding: 16px; border-right: 1px dashed var(--line); }
   .stats > div:last-child { border-right: 0; }
   .stats .l { font-size: 10px; text-transform: uppercase; letter-spacing: .1em; color: var(--dim); font-family: "IBM Plex Mono", monospace; }
@@ -194,7 +194,6 @@
   <section id="main">
     <div class="empty" id="emptyState">
       <div>
-        <img src="emblem.png" alt="">
         <h2>No vault open</h2>
         <p class="dim" style="margin:0 auto;max-width:44ch">Connect a wallet, generate or load your quantum key set, then create a vault or open an existing one by address.</p>
       </div>
@@ -316,5 +315,6 @@
 <div class="toasts" id="toasts"></div>
 
 <script type="module" src="js/app.js"></script>
+<script type="module" src="js/bg.js"></script>
 </body>
 </html>

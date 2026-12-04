@@ -80,7 +80,14 @@ td code { white-space: nowrap; }
 .next a span { display: block; font-size: 11px; text-transform: uppercase; color: var(--dim); letter-spacing: .08em; }
 .next a.r { text-align: right; }
 
-.emblem-bg { position: absolute; right: -40px; top: 40px; width: 420px; opacity: .07; pointer-events: none; filter: grayscale(1); }
+/* stone coin behind inner pages (js/bg.js) */
+.bgcoin { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -2; opacity: 0; transition: opacity 1.8s ease; pointer-events: none; }
+.bgcoin.on { opacity: 1; }
+.bgshade { position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    linear-gradient(90deg, rgba(5,5,5,.82) 0%, rgba(5,5,5,.55) 40%, rgba(5,5,5,.08) 72%, rgba(5,5,5,0) 100%),
+    linear-gradient(180deg, rgba(5,5,5,.4) 0%, rgba(5,5,5,0) 22%); }
+.box, pre { background: rgba(11,11,10,.7); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
 
 @media (max-width: 860px) {
   .g2, .g3, .g4 { grid-template-columns: 1fr; }
@@ -90,7 +97,7 @@ td code { white-space: nowrap; }
   .page { padding: 36px 18px 60px; }
   .right .gh { display: none; }
   .next { flex-direction: column; }
-  .emblem-bg { display: none; }
+  .bgshade { background: linear-gradient(180deg, rgba(5,5,5,.82) 0%, rgba(5,5,5,.6) 55%, rgba(5,5,5,.15) 100%); }
   table { display: block; overflow-x: auto; }
   td code { white-space: normal; word-break: break-word; }
 }
