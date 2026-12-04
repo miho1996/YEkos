@@ -175,8 +175,16 @@ async function tickNetwork() {
 // ---------------------------------------------------------------- wallet
 async function connect() {
   if (!window.ethereum) {
-    await ask("No wallet found", `<p>Install a browser wallet such as MetaMask or Rabby, then reload this page.</p>
-      <p class="hint">You can still open a vault and watch its state without a wallet.</p>`, "OK", { noCancel: true });
+    const here = location.host + location.pathname + location.hash;
+    const body = MOBILE
+      ? `<p>Phone browsers have no wallet built in. Open this page inside your wallet app's browser:</p>
+        <p class="row" style="gap:8px;margin-top:10px">
+          <a class="btn sm" href="https://metamask.app.link/dapp/${here}">Open in MetaMask</a>
+          <a class="btn sm" href="https://link.trustwallet.com/open_url?coin_id=60&url=${encodeURIComponent("https://" + here)}">Open in Trust Wallet</a></p>
+        <p class="hint">Rabby, OKX and others: open their in-app browser and go to <span class="mono">${location.host}/vault</span>. You can still watch a vault without a wallet.</p>`
+      : `<p>Install a browser wallet such as MetaMask or Rabby, then reload this page.</p>
+        <p class="hint">You can still open a vault and watch its state without a wallet.</p>`;
+    await ask("No wallet found", body, "OK", { noCancel: true });
     return;
   }
   st.wallet = new BrowserProvider(window.ethereum, "any");
@@ -284,11 +292,25 @@ function newFile(k) {
   return { format: "yekos-keys", version: 2, created: new Date().toISOString(), secret: k.secret, seed: k.seed, root: k.root, spent: {}, vaults: [], levels: k.levels };
 }
 
+const MOBILE = matchMedia("(pointer: coarse)").matches;
+const keyFileName = (f) => `quantsium-keys-${f.root.slice(2, 10)}.json`;
+
+/// Phones: some wallet in-app browsers ignore downloads, so offer the system share sheet as well.
+async function shareCurrent() {
+  if (!st.file) return;
+  if (!st.dk) { st.dk = await newPassword(); if (!st.dk) return; }
+  const text = JSON.stringify(await seal(st.file, st.dk), null, 1);
+  const file = new File([text], keyFileName(st.file), { type: "application/json" });
+  try { await navigator.share({ files: [file], title: "Quantsium key file" }); st.dirty = false; renderKeys(); }
+  catch (e) { if (e.name !== "AbortError") throw e; }
+}
+const canShareFiles = () => { try { return MOBILE && !!navigator.canShare && navigator.canShare({ files: [new File(["x"], "x.json", { type: "application/json" })] }); } catch { return false; } };
+
 function downloadFile(f, name) {
   const blob = new Blob([JSON.stringify(f, null, 1)], { type: "application/json" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = name || `quantsium-keys-${f.root.slice(2, 10)}.json`;
+  a.download = name || keyFileName(f);
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
@@ -389,6 +411,7 @@ function renderKeys() {
   const f = st.file;
   show("keyEmpty", !f); show("keyLoaded", !!f);
   $("s2").classList.toggle("done", !!f);
+  show("shareBtn", !!f && canShareFiles());
   $("keySt").textContent = f ? "Loaded" : "None loaded";
   $("keySt").className = `st mono ${f ? "ok" : "dim"}`;
   if (f) {
@@ -978,6 +1001,7 @@ function wire() {
   $("genBtn").onclick = onGenerate;
   $("keyFile").onchange = (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) onLoadFile(f); };
   $("dlBtn").onclick = () => busy($("dlBtn"), "", saveCurrent);
+  $("shareBtn").onclick = () => busy($("shareBtn"), "", shareCurrent);
   $("unloadBtn").onclick = async () => {
     if (st.dirty && !(await ask("Unsaved key file", "<p>The key file changed since you last downloaded it. Unload anyway?</p>", "Unload", { danger: true }))) return;
     st.file = null; st.dk = null; st.dirty = false; renderKeys(); renderRecent(); if (st.vault) renderVault();
