@@ -1,4 +1,4 @@
-// The YEkos stone coin: Three.js scene shared by every page.
+// The Quantsium stone coin: Three.js scene shared by every page.
 //   mountCoin(canvas)                          — landing hero
 //   mountCoin(canvas, { background: true })    — quiet background on inner pages
 // Textures are pre-baked images in web/tex (see js/coin-relief.js + scripts/bake-coin.js).

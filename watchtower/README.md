@@ -1,4 +1,4 @@
-# YEkos watchtower
+# Quantsium watchtower
 
 A small bot that acts as your vault's **guardian**. Every few seconds it reads the vault's
 pending actions and cancels (vetoes) the ones that break your rules, before their time-lock ends.

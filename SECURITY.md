@@ -1,6 +1,6 @@
 # Security policy
 
-This policy covers the YEkos contracts in `contracts/`, the web app in `web/` and the watchtower bot.
+This policy covers the Quantsium contracts in `contracts/`, the web app in `web/` and the watchtower bot.
 
 ## Reporting a vulnerability
 

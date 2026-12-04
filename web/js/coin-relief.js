@@ -1,4 +1,4 @@
-// Procedural textures of the YEkos stone coin. Used only to (re)bake web/tex/*.
+// Procedural textures of the Quantsium stone coin. Used only to (re)bake web/tex/*.
 // Run scripts/bake-coin.js after changing anything here; the site loads the baked images.
 export async function bakeTextures(emblemUrl = new URL("../emblem.png", import.meta.url).href) {
 // ---------------------------------------------------------------- deterministic RNG
@@ -55,7 +55,7 @@ function raise(path, width) {
   g.restore();
 }
 
-// glyphs built from hash-chain / tree strokes, so the coin "speaks" YEkos
+// glyphs built from hash-chain / tree strokes, so the coin "speaks" Quantsium
 function glyph(ctx, kind, sz) {
   const h = sz / 2;
   ctx.beginPath();

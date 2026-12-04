@@ -1,4 +1,4 @@
-// YEkos vault app. Runs entirely in the browser: keys are generated and used here,
+// Quantsium vault app. Runs entirely in the browser: keys are generated and used here,
 // the connected wallet only pays gas.
 import {
   BrowserProvider, JsonRpcProvider, Contract, ContractFactory, Interface,
@@ -288,7 +288,7 @@ function downloadFile(f, name) {
   const blob = new Blob([JSON.stringify(f, null, 1)], { type: "application/json" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = name || `yekos-keys-${f.root.slice(2, 10)}.json`;
+  a.download = name || `quantsium-keys-${f.root.slice(2, 10)}.json`;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
@@ -324,7 +324,7 @@ async function onLoadFile(file) {
     let f, dk = null, legacy = false;
     try { f = JSON.parse(await file.text()); } catch { throw new Error("That file isn't valid JSON."); }
     const hex32 = (x) => typeof x === "string" && /^0x[0-9a-fA-F]{64}$/.test(x);
-    if (!hex32(f.seed) || !hex32(f.root)) throw new Error("Not a YEkos key file.");
+    if (!hex32(f.seed) || !hex32(f.root)) throw new Error("Not a Quantsium key file.");
     if (isEncrypted(f)) {
       for (;;) {
         const pw = await askPassword({ title: "Unlock key file", intro: `<p class="hint" style="margin-top:0">Key set <span class="mono">${short(f.root, 10)}</span></p>` });
@@ -342,7 +342,7 @@ async function onLoadFile(file) {
       if (!dk) return;
       legacy = true;
     }
-    if (!hex32(f.secret)) throw new Error("Not a YEkos key file (no secret).");
+    if (!hex32(f.secret)) throw new Error("Not a Quantsium key file (no secret).");
     f.spent ||= {}; f.vaults ||= [];
     const t = toast(`<span class="spin"></span> Checking key file…`, "", 0);
     try {
@@ -432,7 +432,7 @@ async function doOpen(addr) {
     if (code === "0x") throw new Error("No contract at this address on Elysium.");
     st.vault = addr;
     try { await loadVault(); }
-    catch (e) { st.vault = null; throw new Error("This address is not a YEkos vault."); }
+    catch (e) { st.vault = null; throw new Error("This address is not a Quantsium vault."); }
     rememberVault(addr);
     if (st.file && st.info.root === st.file.root && !st.file.vaults.some((x) => x.toLowerCase() === addr.toLowerCase())) { st.file.vaults.push(addr); st.dirty = true; renderKeys(); }
     history.replaceState(null, "", `#${addr}`);
@@ -802,8 +802,8 @@ async function onRotate() {
     const k = await genKeys($("rotBar"));
     const nf = { ...newFile(k), vaults: [st.vault] };
     await ask("Save the NEW key file", `<p>Download the new key file (protected with your current password) and store it offline <b>before</b> the rotation is signed. Without it, you would lose access to the vault after the rotation.</p>`, "Download new key file", { noCancel: true });
-    downloadFile(await seal(nf, st.dk), `yekos-keys-${k.root.slice(2, 10)}-NEW.json`);
-    const saved = await ask("Did the download succeed?", `<p>Check that <span class="mono">yekos-keys-${k.root.slice(2, 10)}-NEW.json</span> is saved. Only continue if it is.</p>`, "Yes, it is saved");
+    downloadFile(await seal(nf, st.dk), `quantsium-keys-${k.root.slice(2, 10)}-NEW.json`);
+    const saved = await ask("Did the download succeed?", `<p>Check that <span class="mono">quantsium-keys-${k.root.slice(2, 10)}-NEW.json</span> is saved. Only continue if it is.</p>`, "Yes, it is saved");
     if (!saved) return;
     st.file.next = { secret: k.secret, seed: k.seed, root: k.root, levels: k.levels };
     st.dirty = true;
@@ -827,7 +827,7 @@ async function onRecoveryKit() {
     const k = await genKeys($("genBar"));
     st.file = newFile(k);
     st.dk = dk;
-    downloadFile(await seal(st.file, dk), `yekos-keys-${k.root.slice(2, 10)}-RECOVERY.json`);
+    downloadFile(await seal(st.file, dk), `quantsium-keys-${k.root.slice(2, 10)}-RECOVERY.json`);
     st.dirty = false;
     renderKeys();
     const code = `yekos-recover:${k.root}:${k.seed}`;

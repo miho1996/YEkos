@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// YEkos command-line tool.
+// Quantsium command-line tool.
 //
 //   node scripts/cli.js keygen <name>
 //   node scripts/cli.js deploy-factory

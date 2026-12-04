@@ -1,4 +1,4 @@
-// YEkos watchtower: a guardian bot that vetoes queued vault actions which break your rules.
+// Quantsium watchtower: a guardian bot that vetoes queued vault actions which break your rules.
 //
 // It holds the GUARDIAN wallet key, so it can only cancel pending actions (and start a
 // recovery if you run that by hand). It can never move funds.

@@ -1,4 +1,4 @@
-// Password protection for YEkos key files (format v2). Must match lib/keyfile.js.
+// Password protection for Quantsium key files (format v2). Must match lib/keyfile.js.
 //
 // Public parts (root, seed, spent keys, vaults, Merkle tree) stay readable; the private
 // part ({ secret, next }) is encrypted with AES-256-GCM under a key derived by scrypt.
