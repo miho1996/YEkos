@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How it works — YEkos</title>
+<meta name="description" content="How YEkos protects funds with hash-based one-time keys, a Merkle key tree and a time-lock.">
+<link rel="icon" href="emblem.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter+Tight:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body>
+<header class="top">
+  <nav class="nav mono">
+    <a class="logo" href="index.html" aria-label="YEkos home">
+      <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M3 3 L9 9 L15 3 M9 9 V16"/><circle cx="3" cy="3" r="1.3"/><circle cx="15" cy="3" r="1.3"/><circle cx="9" cy="16" r="1.3"/></svg>
+    </a>
+    <a href="vault.html">Vault</a>
+    <a href="how.html" class="on">How it works</a>
+    <a href="security.html">Security</a>
+    <a href="docs.html">Docs</a>
+  </nav>
+  <div class="right mono">
+    <a class="gh" href="https://github.com/miho1996/YEkos" target="_blank" rel="noopener">GitHub</a>
+    <a class="pill" href="vault.html">Open vault</a>
+  </div>
+</header>
+<main class="page" style="position:relative">
+<img class="emblem-bg" src="emblem.png" alt="">
+
+<div class="eyebrow mono">How it works</div>
+<h1>A vault that a quantum computer can't open</h1>
+<p class="lead">Ordinary wallets are protected by elliptic-curve signatures (ECDSA). A large enough quantum computer could derive a private key from a public one. YEkos protects funds with hash-based signatures instead: their security rests only on keccak256, which quantum computers do not break.</p>
+<div class="toc"><a href="#steps">Four steps</a><a href="#wots">One-time keys</a><a href="#tree">Key tree</a><a href="#timelock">Time-lock</a><a href="#params">Parameters</a></div>
+
+<h2 id="steps">Four steps</h2>
+<div class="grid g4">
+  <div class="box"><div class="n">01</div><h3>Generate keys</h3><p>Your browser creates a secret and derives 256 one-time keys from it. Only a 32-byte fingerprint (the root) goes on-chain.</p></div>
+  <div class="box"><div class="n">02</div><h3>Create the vault</h3><p>Your wallet deploys a vault contract bound to that root. The wallet only pays gas: it has no power over the funds.</p></div>
+  <div class="box"><div class="n">03</div><h3>Sign &amp; queue</h3><p>To move funds you sign the request with one unused one-time key. The vault checks it and starts the time-lock.</p></div>
+  <div class="box"><div class="n">04</div><h3>Execute or cancel</h3><p>When the time-lock ends, anyone can execute it. Until then, you or your guardian can cancel it.</p></div>
+</div>
+
+<h2 id="wots">One-time keys (Winternitz)</h2>
+<p>Each one-time key is 67 hash chains. A chain starts from a secret value and is hashed up to 15 times. The end of every chain is public.</p>
+<p>To sign, the message digest is cut into 64 base-16 digits plus a 3-digit checksum. For digit <i>d</i> you reveal the value <i>d</i> steps along its chain. The contract hashes each revealed value the remaining 15 − <i>d</i> steps and checks that it lands on the public end.</p>
+<p>Forging a signature would mean running keccak256 backwards. The checksum stops anyone from moving a digit forward: lowering the checksum would need exactly that.</p>
+<svg viewBox="0 0 900 170" style="width:100%;max-width:900px;margin:18px 0" fill="none" stroke="#e9e6df" stroke-width="1.2" font-family="IBM Plex Mono, monospace" font-size="11">
+  <g opacity=".9">
+    <text x="0" y="22" fill="#8d8a83" stroke="none">CHAIN i</text>
+    <circle cx="90" cy="40" r="9"/><text x="78" y="72" fill="#8d8a83" stroke="none">secret</text>
+    <path d="M100 40 H150"/><circle cx="160" cy="40" r="6"/><path d="M167 40 H217"/><circle cx="227" cy="40" r="6"/><path d="M234 40 H284"/>
+    <circle cx="294" cy="40" r="9" fill="#e9e6df"/><text x="262" y="72" fill="#e9e6df" stroke="none">signature (d=3)</text>
+    <path d="M304 40 H354" stroke-dasharray="4 4"/><circle cx="364" cy="40" r="6"/><path d="M371 40 H421" stroke-dasharray="4 4"/>
+    <text x="440" y="44" fill="#8d8a83" stroke="none">… 15 − d steps checked by the contract …</text>
+    <path d="M745 40 H795" stroke-dasharray="4 4"/><rect x="800" y="30" width="20" height="20"/><text x="770" y="72" fill="#8d8a83" stroke="none">public end</text>
+  </g>
+  <text x="0" y="120" fill="#8d8a83" stroke="none">keccak256(seed ‖ leaf ‖ chain ‖ step ‖ x): every step is tagged, so no hash can be reused elsewhere.</text>
+  <text x="0" y="146" fill="#8d8a83" stroke="none">67 chains × 15 steps per key  ·  ~190k gas to verify on Elysium</text>
+</svg>
+<p><b>Why "one-time"?</b> A signature reveals part of every chain. Two signatures with the same key could reveal enough for someone to sign a third message. So the app marks each key as used <i>before</i> it signs, and never signs with it again.</p>
+
+<h2 id="tree">256 keys in one root</h2>
+<p>The public ends of each key are hashed into one leaf, and the 256 leaves are hashed pairwise into a Merkle tree of height 8. The vault stores only the root. Every signature carries the 8 sibling hashes that link its key to the root, so the contract can check it without storing the keys.</p>
+<p>Key <b>#255</b> is reserved for rotation. When the 255 ordinary keys run low, you generate a new set and use #255 to move the vault to the new root. The vault can never lock itself out.</p>
+
+<h2 id="timelock">Time-lock and guardian</h2>
+<p>Every action waits in a queue for the vault's time-lock (1 hour to 30 days, 24 hours by default). This gives you a window to react if your key file was ever stolen:</p>
+<ul class="list">
+  <li><b>You</b> can cancel any pending action with another one-time key.</li>
+  <li><b>An optional guardian</b> (a separate wallet, for example a hardware wallet) can cancel pending actions. It can do nothing else: it cannot move funds or change settings.</li>
+  <li><b>Anyone</b> can execute an action after its time-lock. Execution needs no key, so a friend or a bot can finish your withdrawal.</li>
+</ul>
+<p>Changing the guardian, the time-lock or the key set goes through the same queue, so an attacker can't remove your protections quietly.</p>
+
+<h2 id="params">Parameters</h2>
+<table>
+  <tr><th>Item</th><th>Value</th></tr>
+  <tr><td>Network</td><td>Elysium, chain id 99901, gas in HYPE</td></tr>
+  <tr><td>Signature</td><td>W-OTS, w = 16, keccak256, 67 chains</td></tr>
+  <tr><td>Keys per set</td><td>256 (255 for actions + 1 for rotation)</td></tr>
+  <tr><td>Time-lock</td><td>1 hour – 30 days</td></tr>
+  <tr><td>Assets</td><td>HYPE and any ERC-20 token on Elysium</td></tr>
+  <tr><td>Gas</td><td>Verify ≈ 191k · queue a transfer ≈ 346k</td></tr>
+  <tr><td>Replay protection</td><td>Every message binds chain id, vault address, key epoch and action id</td></tr>
+</table>
+
+<div class="next"><span style="flex:1"></span><a class="r" href="security.html"><span>Next →</span>Security</a></div>
+</main>
+<footer class="foot mono">
+  <span>YEkos · prototype · Elysium 99901</span>
+  <span><a href="how.html">How it works</a><a href="security.html">Security</a><a href="docs.html">Docs</a><a href="legal.html">Legal</a></span>
+</footer>
+</body>
+</html>

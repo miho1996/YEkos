@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vault — YEkos</title>
+<link rel="icon" href="emblem.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter+Tight:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/site.css">
+<style>
+  .app { max-width: 1240px; margin: 0 auto; padding: 26px; display: grid; grid-template-columns: 340px 1fr; gap: 18px; align-items: start; }
+  .side { display: flex; flex-direction: column; gap: 14px; position: sticky; top: 92px; }
+  .panel { border: 1px dashed var(--line); background: var(--panel); padding: 16px; }
+  .panel > .hd { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .panel > .hd .t { font-size: 11px; text-transform: uppercase; letter-spacing: .1em; color: var(--dim); }
+  .panel > .hd .st { font-size: 10px; text-transform: uppercase; letter-spacing: .08em; }
+  .step { width: 18px; height: 18px; border: 1px solid var(--line); border-radius: 50%; display: inline-grid; place-items: center; font-size: 10px; margin-right: 8px; color: var(--fg); }
+  .step.done { background: var(--fg); color: #000; border-color: var(--fg); }
+
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; font: 500 11px/1 "IBM Plex Mono", monospace; letter-spacing: .08em; text-transform: uppercase;
+         padding: 11px 14px; border: 1px solid var(--line); background: none; color: var(--fg); cursor: pointer; transition: background .15s, opacity .15s; text-decoration: none; }
+  .btn:hover:not(:disabled) { background: rgba(255,255,255,.07); }
+  .btn.primary { background: var(--fg); color: #070707; border-color: var(--fg); }
+  .btn.primary:hover:not(:disabled) { background: #fff; }
+  .btn.danger { border-color: rgba(232,154,138,.5); color: var(--bad); }
+  .btn:disabled { opacity: .35; cursor: not-allowed; }
+  .btn.sm { padding: 7px 9px; font-size: 10px; }
+  .btn.block { width: 100%; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .stack { display: flex; flex-direction: column; gap: 8px; }
+
+  label { display: block; font-size: 10px; text-transform: uppercase; letter-spacing: .1em; color: var(--dim); margin: 10px 0 5px; font-family: "IBM Plex Mono", monospace; }
+  input, select { width: 100%; background: #070707; color: var(--fg); border: 1px solid var(--line); padding: 10px 11px; font: 13px "IBM Plex Mono", monospace; outline: none; }
+  input:focus, select:focus { border-color: rgba(233,230,223,.55); }
+  input::placeholder { color: var(--faint); }
+  .hint { font-size: 12px; color: var(--dim); margin-top: 6px; line-height: 1.45; }
+  .kv { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; font-size: 12.5px; }
+  .kv dt { color: var(--dim); font-family: "IBM Plex Mono", monospace; font-size: 10.5px; text-transform: uppercase; letter-spacing: .08em; padding-top: 2px; }
+  .kv dd { font-family: "IBM Plex Mono", monospace; word-break: break-all; }
+  .addr { cursor: pointer; border-bottom: 1px dotted var(--faint); }
+  .addr:hover { color: #fff; }
+
+  .bar { height: 3px; background: var(--line2); margin-top: 10px; overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--fg); transition: width .2s; }
+
+  .empty { border: 1px dashed var(--line); min-height: 520px; display: grid; place-items: center; text-align: center; padding: 40px; position: relative; overflow: hidden; }
+  .empty img { width: 260px; opacity: .14; filter: grayscale(1); margin-bottom: 18px; }
+  .empty h2 { border: 0; margin: 0 0 8px; padding: 0; }
+
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); border: 1px dashed var(--line); }
+  .stats > div { padding: 16px; border-right: 1px dashed var(--line); }
+  .stats > div:last-child { border-right: 0; }
+  .stats .l { font-size: 10px; text-transform: uppercase; letter-spacing: .1em; color: var(--dim); font-family: "IBM Plex Mono", monospace; }
+  .stats .v { font-size: 22px; margin-top: 6px; }
+  .vhead { display: flex; justify-content: space-between; align-items: flex-end; gap: 14px; flex-wrap: wrap; margin-bottom: 14px; }
+  .vhead h2 { margin: 0; padding: 0; border: 0; font-size: 26px; }
+
+  .tabs { display: flex; border-bottom: 1px solid var(--line); margin-bottom: 14px; overflow-x: auto; }
+  .tabs button { background: none; border: 0; color: var(--dim); font: 11px "IBM Plex Mono", monospace; letter-spacing: .08em; text-transform: uppercase; padding: 10px 14px; cursor: pointer; border-bottom: 1px solid transparent; margin-bottom: -1px; white-space: nowrap; }
+  .tabs button.on { color: var(--fg); border-bottom-color: var(--fg); }
+  .tabpane { display: none; } .tabpane.on { display: block; }
+
+  .keys { display: grid; grid-template-columns: repeat(32, 1fr); gap: 3px; margin-top: 10px; }
+  .keys i { aspect-ratio: 1; background: rgba(233,230,223,.08); display: block; }
+  .keys i.used { background: var(--fg); }
+  .keys i.local { background: var(--warn); }
+  .keys i.rot { outline: 1px solid var(--fg); outline-offset: -1px; background: none; }
+  .legend { display: flex; gap: 14px; font-size: 10.5px; color: var(--dim); margin-top: 10px; font-family: "IBM Plex Mono", monospace; text-transform: uppercase; flex-wrap: wrap; }
+  .legend i { display: inline-block; width: 9px; height: 9px; margin-right: 6px; vertical-align: -1px; }
+
+  .pend { width: 100%; }
+  .pend td { font-size: 12.5px; }
+  .pend .kind { font-family: "IBM Plex Mono", monospace; font-size: 11px; text-transform: uppercase; }
+  .tag { display: inline-block; font: 10px "IBM Plex Mono", monospace; text-transform: uppercase; letter-spacing: .06em; padding: 3px 7px; border: 1px solid var(--line); border-radius: 999px; white-space: nowrap; }
+  .tag.ok { border-color: rgba(185,216,166,.5); } .tag.warn { border-color: rgba(232,195,122,.5); } .tag.bad { border-color: rgba(232,154,138,.5); }
+
+  .toasts { position: fixed; right: 18px; bottom: 18px; z-index: 50; display: flex; flex-direction: column; gap: 8px; max-width: 380px; }
+  .toast { background: #111; border: 1px solid var(--line); padding: 12px 14px; font-size: 13px; box-shadow: 0 10px 30px rgba(0,0,0,.5); animation: tin .25s ease; }
+  .toast.bad { border-color: rgba(232,154,138,.6); } .toast.ok { border-color: rgba(185,216,166,.6); }
+  .toast a { color: var(--fg); }
+  @keyframes tin { from { opacity: 0; transform: translateY(6px); } }
+
+  dialog { background: #0d0d0c; color: var(--fg); border: 1px solid var(--line); padding: 22px; max-width: 520px; width: calc(100% - 32px); }
+  dialog::backdrop { background: rgba(0,0,0,.7); backdrop-filter: blur(3px); }
+  dialog h3 { margin: 0 0 10px; text-transform: uppercase; font-weight: 400; letter-spacing: .03em; }
+  dialog .acts { display: flex; gap: 8px; justify-content: flex-end; margin-top: 18px; }
+
+  .banner { max-width: 1240px; margin: 18px auto 0; padding: 0 26px; }
+  .hidden { display: none !important; }
+  .spin { width: 12px; height: 12px; border: 1.5px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: sp .7s linear infinite; display: inline-block; }
+  @keyframes sp { to { transform: rotate(360deg); } }
+
+  @media (max-width: 960px) {
+    .app { grid-template-columns: 1fr; padding: 16px; }
+    .side { position: static; }
+    .stats { grid-template-columns: repeat(2, 1fr); }
+    .stats > div:nth-child(2) { border-right: 0; }
+    .stats > div:nth-child(-n+2) { border-bottom: 1px dashed var(--line); }
+    .keys { grid-template-columns: repeat(16, 1fr); }
+    .pend .opt { display: none; }
+    #netTag { display: none; }
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <nav class="nav mono">
+    <a class="logo" href="index.html" aria-label="YEkos home">
+      <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M3 3 L9 9 L15 3 M9 9 V16"/><circle cx="3" cy="3" r="1.3"/><circle cx="15" cy="3" r="1.3"/><circle cx="9" cy="16" r="1.3"/></svg>
+    </a>
+    <a href="vault.html" class="on">Vault</a>
+    <a href="how.html">How it works</a>
+    <a href="security.html">Security</a>
+    <a href="docs.html">Docs</a>
+  </nav>
+  <div class="right mono">
+    <span id="netTag" class="tag">Elysium</span>
+    <button class="pill" id="connectBtn">Connect wallet</button>
+  </div>
+</header>
+
+<div class="banner">
+  <div class="notice"><b>Unaudited prototype.</b> YEkos contracts have not been audited. Use small amounts only. Your key file is the only way to control a vault: back it up offline and never share it.</div>
+</div>
+
+<main class="app">
+  <aside class="side">
+    <!-- 1. wallet -->
+    <section class="panel">
+      <div class="hd"><span class="t"><span class="step" id="s1">1</span>Wallet</span><span class="st mono dim" id="walletSt">Not connected</span></div>
+      <p class="hint" style="margin-top:0">Pays gas only. It never controls the vault's funds.</p>
+      <div class="stack" style="margin-top:10px">
+        <button class="btn block" id="connectBtn2">Connect wallet</button>
+        <button class="btn block hidden" id="switchBtn">Switch to Elysium</button>
+      </div>
+      <dl class="kv hidden" id="walletInfo" style="margin-top:12px">
+        <dt>Address</dt><dd id="wAddr" class="addr"></dd>
+        <dt>Balance</dt><dd id="wBal"></dd>
+      </dl>
+    </section>
+
+    <!-- 2. keys -->
+    <section class="panel">
+      <div class="hd"><span class="t"><span class="step" id="s2">2</span>Quantum keys</span><span class="st mono dim" id="keySt">None loaded</span></div>
+      <div id="keyEmpty">
+        <p class="hint" style="margin-top:0">A key set holds 256 one-time hash-based keys. It is generated in your browser and never leaves it unless you download it.</p>
+        <div class="stack" style="margin-top:10px">
+          <button class="btn primary block" id="genBtn">Generate new key set</button>
+          <label class="btn block" style="margin:0;color:var(--fg)" for="keyFile">Load key file</label>
+          <input type="file" id="keyFile" accept=".json,application/json" class="hidden">
+        </div>
+        <div class="bar hidden" id="genBar"><i></i></div>
+      </div>
+      <div id="keyLoaded" class="hidden">
+        <dl class="kv">
+          <dt>Root</dt><dd id="kRoot" class="addr"></dd>
+          <dt>Keys left</dt><dd id="kLeft"></dd>
+          <dt>File</dt><dd id="kSaved"></dd>
+        </dl>
+        <div class="row" style="margin-top:12px">
+          <button class="btn sm" id="dlBtn">Download key file</button>
+          <button class="btn sm" id="unloadBtn">Unload</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. vault -->
+    <section class="panel">
+      <div class="hd"><span class="t"><span class="step" id="s3">3</span>Vault</span><span class="st mono dim" id="vaultSt">None open</span></div>
+      <label for="openAddr" style="margin-top:0">Open by address</label>
+      <div class="row" style="flex-wrap:nowrap">
+        <input id="openAddr" placeholder="0x…" autocomplete="off" spellcheck="false">
+        <button class="btn" id="openBtn">Open</button>
+      </div>
+      <div id="recent" class="stack" style="margin-top:10px"></div>
+      <div style="border-top:1px solid var(--line2);margin:14px 0 4px"></div>
+      <label>Create a new vault</label>
+      <button class="btn block" id="createToggle">New vault…</button>
+      <form id="createForm" class="hidden">
+        <label for="cGuardian">Guardian (optional)</label>
+        <input id="cGuardian" placeholder="0x… — can only cancel" autocomplete="off" spellcheck="false">
+        <label for="cDelay">Time-lock</label>
+        <select id="cDelay">
+          <option value="1">1 hour</option><option value="6">6 hours</option><option value="24" selected>24 hours</option>
+          <option value="72">3 days</option><option value="168">7 days</option>
+        </select>
+        <p class="hint">Every withdrawal waits this long before it can be executed. During the wait you or the guardian can cancel it.</p>
+        <button class="btn primary block" style="margin-top:12px" id="createBtn" type="submit">Deploy vault</button>
+      </form>
+    </section>
+  </aside>
+
+  <section id="main">
+    <div class="empty" id="emptyState">
+      <div>
+        <img src="emblem.png" alt="">
+        <h2>No vault open</h2>
+        <p class="dim" style="margin:0 auto;max-width:44ch">Connect a wallet, generate or load your quantum key set, then create a vault or open an existing one by address.</p>
+      </div>
+    </div>
+
+    <div id="vaultView" class="hidden">
+      <div class="vhead">
+        <div>
+          <div class="eyebrow">Vault · Epoch <span id="vEpoch">0</span></div>
+          <h2 class="mono" id="vAddr" title="Copy address" style="cursor:pointer;text-transform:none"></h2>
+        </div>
+        <div class="row">
+          <span class="tag" id="vKeyTag"></span>
+          <button class="btn sm" id="refreshBtn">Refresh</button>
+          <button class="btn sm" id="closeBtn">Close</button>
+        </div>
+      </div>
+
+      <div class="stats">
+        <div><div class="l">Balance</div><div class="v" id="vBal">—</div></div>
+        <div><div class="l">Time-lock</div><div class="v" id="vDelay">—</div></div>
+        <div><div class="l">Keys used</div><div class="v" id="vUsed">—</div></div>
+        <div><div class="l">Pending</div><div class="v" id="vPend">—</div></div>
+      </div>
+
+      <div class="grid g2" style="margin-top:14px">
+        <div class="panel">
+          <div class="tabs" id="actTabs">
+            <button data-t="deposit" class="on">Deposit</button>
+            <button data-t="send">Send</button>
+            <button data-t="guardian">Guardian</button>
+            <button data-t="delay">Time-lock</button>
+            <button data-t="rotate">Rotate keys</button>
+          </div>
+
+          <div class="tabpane on" data-p="deposit">
+            <p class="hint" style="margin-top:0">Send HYPE from your connected wallet, or send any ERC-20 token on Elysium to the vault address.</p>
+            <label for="depAmt">Amount (HYPE)</label>
+            <input id="depAmt" placeholder="0.0" inputmode="decimal">
+            <button class="btn primary block" style="margin-top:12px" id="depBtn">Deposit HYPE</button>
+          </div>
+
+          <form class="tabpane" data-p="send" id="sendForm">
+            <label for="sAsset">Asset</label>
+            <select id="sAsset"><option value="native">HYPE (native)</option><option value="erc20">ERC-20 token…</option></select>
+            <div id="sTokenWrap" class="hidden">
+              <label for="sToken">Token address</label>
+              <input id="sToken" placeholder="0x…" autocomplete="off" spellcheck="false">
+              <div class="hint" id="sTokenInfo"></div>
+            </div>
+            <label for="sTo">Recipient</label>
+            <input id="sTo" placeholder="0x…" autocomplete="off" spellcheck="false">
+            <label for="sAmt">Amount</label>
+            <div class="row" style="flex-wrap:nowrap"><input id="sAmt" placeholder="0.0" inputmode="decimal"><button class="btn sm" type="button" id="sMax">Max</button></div>
+            <p class="hint">Signed with one quantum key, then locked for the vault's time-lock before anyone can execute it.</p>
+            <button class="btn primary block" style="margin-top:12px" type="submit" id="sendBtn">Sign &amp; queue transfer</button>
+          </form>
+
+          <form class="tabpane" data-p="guardian" id="guardForm">
+            <p class="hint" style="margin-top:0">The guardian can cancel pending actions and nothing else. Use a separate wallet you trust, such as a hardware wallet. Leave empty to remove the guardian.</p>
+            <label for="gAddr">New guardian</label>
+            <input id="gAddr" placeholder="0x… or empty" autocomplete="off" spellcheck="false">
+            <button class="btn primary block" style="margin-top:12px" type="submit">Sign &amp; queue change</button>
+          </form>
+
+          <form class="tabpane" data-p="delay" id="delayForm">
+            <p class="hint" style="margin-top:0">Between 1 hour and 30 days. The change itself waits for the current time-lock.</p>
+            <label for="dHours">New time-lock (hours)</label>
+            <input id="dHours" placeholder="24" inputmode="decimal">
+            <button class="btn primary block" style="margin-top:12px" type="submit">Sign &amp; queue change</button>
+          </form>
+
+          <div class="tabpane" data-p="rotate">
+            <p class="hint" style="margin-top:0">Generates a fresh key set and moves the vault to it, using the reserved key #255. Do this when fewer than ~20 keys are left, or if you think your key file was exposed. You must download the new key file before the rotation is signed.</p>
+            <div class="bar hidden" id="rotBar"><i></i></div>
+            <button class="btn primary block" style="margin-top:12px" id="rotBtn">Generate new set &amp; queue rotation</button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="hd"><span class="t">One-time keys</span><span class="st mono dim" id="keysCount"></span></div>
+          <div class="keys" id="keyGrid"></div>
+          <div class="legend">
+            <span><i style="background:rgba(233,230,223,.08)"></i>Free</span>
+            <span><i style="background:var(--fg)"></i>Used on-chain</span>
+            <span><i style="background:var(--warn)"></i>Signed locally</span>
+            <span><i style="outline:1px solid var(--fg);outline-offset:-1px"></i>Rotation</span>
+          </div>
+          <dl class="kv" style="margin-top:16px">
+            <dt>Guardian</dt><dd id="vGuard"></dd>
+            <dt>Key root</dt><dd id="vRoot"></dd>
+            <dt>Next id</dt><dd id="vNonce"></dd>
+          </dl>
+        </div>
+      </div>
+
+      <div class="panel" style="margin-top:14px">
+        <div class="hd"><span class="t">Actions</span><span class="st mono dim" id="pendNote"></span></div>
+        <table class="pend">
+          <thead><tr><th>#</th><th>Action</th><th>Status</th><th></th></tr></thead>
+          <tbody id="pendBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot mono">
+  <span>YEkos · prototype · Elysium 99901</span>
+  <span><a href="how.html">How it works</a><a href="security.html">Security</a><a href="docs.html">Docs</a><a href="legal.html">Legal</a></span>
+</footer>
+
+<dialog id="dlg">
+  <h3 id="dlgTitle"></h3>
+  <div id="dlgBody"></div>
+  <div class="acts"><button class="btn" id="dlgNo">Cancel</button><button class="btn primary" id="dlgYes">Confirm</button></div>
+</dialog>
+
+<div class="toasts" id="toasts"></div>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

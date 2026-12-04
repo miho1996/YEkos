@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Security — YEkos</title>
+<meta name="description" content="YEkos threat model, key file handling and best practice.">
+<link rel="icon" href="emblem.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter+Tight:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body>
+<header class="top">
+  <nav class="nav mono">
+    <a class="logo" href="index.html" aria-label="YEkos home">
+      <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M3 3 L9 9 L15 3 M9 9 V16"/><circle cx="3" cy="3" r="1.3"/><circle cx="15" cy="3" r="1.3"/><circle cx="9" cy="16" r="1.3"/></svg>
+    </a>
+    <a href="vault.html">Vault</a>
+    <a href="how.html">How it works</a>
+    <a href="security.html" class="on">Security</a>
+    <a href="docs.html">Docs</a>
+  </nav>
+  <div class="right mono">
+    <a class="gh" href="https://github.com/miho1996/YEkos" target="_blank" rel="noopener">GitHub</a>
+    <a class="pill" href="vault.html">Open vault</a>
+  </div>
+</header>
+<main class="page" style="position:relative">
+<img class="emblem-bg" src="emblem.png" alt="">
+
+<div class="eyebrow mono">Security</div>
+<h1>What YEkos protects against, and what it doesn't</h1>
+<div class="notice" style="margin:18px 0"><b>Status: unaudited prototype.</b> The contracts have unit tests but no external audit. Do not store amounts you can't afford to lose.</div>
+<div class="toc"><a href="#model">Threat model</a><a href="#keys">Your key file</a><a href="#onetime">One-time keys</a><a href="#practice">Best practice</a><a href="#limits">Known limits</a><a href="#report">Report a bug</a></div>
+
+<h2 id="model">Threat model</h2>
+<table>
+  <tr><th>Threat</th><th>What happens</th></tr>
+  <tr><td>Quantum computer breaks ECDSA</td><td>Funds stay safe. Only hash-based signatures can move them, and an ECDSA key has no power over the vault.</td></tr>
+  <tr><td>Your gas wallet is stolen</td><td>Funds stay safe. That wallet only pays gas.</td></tr>
+  <tr><td>Your key file is stolen</td><td>The thief can queue a withdrawal, but it waits for the time-lock. You or your guardian can cancel it, and then rotate to a new key set.</td></tr>
+  <tr><td>Your key file is lost</td><td><b>Funds are lost.</b> Nobody can recover them, including us. Keep two offline copies.</td></tr>
+  <tr><td>Guardian wallet is stolen</td><td>The attacker can only cancel actions. Replace the guardian through the queue.</td></tr>
+  <tr><td>Someone copies your transaction</td><td>Useless: the signature is bound to this chain, this vault, this epoch and this action id.</td></tr>
+  <tr><td>A one-time key is used twice</td><td>Weakens that key. The app and CLI mark a key as used before signing, and the contract rejects a key that was already used.</td></tr>
+</table>
+
+<h2 id="keys">Your key file</h2>
+<p>The key file holds the secret that generates all 256 one-time keys. It is created in your browser and is never sent anywhere. The site stores no secrets: only the list of used key numbers and recently opened vault addresses, in your browser's local storage.</p>
+<ul class="list">
+  <li>Store it offline: an encrypted USB drive or an encrypted backup. Keep two copies in different places.</li>
+  <li>Never upload it to cloud chats or messengers, and never paste it into a website.</li>
+  <li>The site asks you to download a fresh copy after you sign. That copy remembers which keys were used.</li>
+</ul>
+
+<h2 id="onetime">Why keys are marked before signing</h2>
+<p>A one-time key must never sign two different messages. If a transaction fails or you reject it in your wallet, the signature may still have been created. So the key is recorded as used first, and the app never uses it again. Wasting a key is cheap: there are 255 of them, and rotation gives you a fresh set.</p>
+<p>If you use the same key file on two devices, download the updated file after each use and load it on the other device. The vault also records used keys on-chain, and the app checks that record before every signature.</p>
+
+<h2 id="practice">Best practice</h2>
+<ol class="list">
+  <li>Set a guardian: a hardware wallet that you don't use for anything else.</li>
+  <li>Keep the 24-hour time-lock (or longer) for larger amounts.</li>
+  <li>Check the Actions list regularly. An action you didn't queue means your key file leaked: cancel it and rotate.</li>
+  <li>Rotate when fewer than about 20 keys remain.</li>
+  <li>Test with a small deposit and a small withdrawal first.</li>
+</ol>
+
+<h2 id="limits">Known limits</h2>
+<ul class="list">
+  <li>Elysium itself, its bridge and its sequencer still use classical cryptography. YEkos protects the vault's authorisation logic, not the whole chain.</li>
+  <li>ERC-20 tokens are only as safe as their own contracts.</li>
+  <li>The time-lock protects you only if someone notices and cancels. Without a guardian, that someone has to be you.</li>
+  <li>Tokens with transfer fees or rebasing may behave unexpectedly.</li>
+</ul>
+
+<h2 id="report">Report a bug</h2>
+<p>If you find a vulnerability, please contact the team privately before publishing it. Do not test on vaults that aren't yours.</p>
+
+<div class="next"><a href="how.html"><span>← Previous</span>How it works</a><a class="r" href="docs.html"><span>Next →</span>Docs</a></div>
+</main>
+<footer class="foot mono">
+  <span>YEkos · prototype · Elysium 99901</span>
+  <span><a href="how.html">How it works</a><a href="security.html">Security</a><a href="docs.html">Docs</a><a href="legal.html">Legal</a></span>
+</footer>
+</body>
+</html>

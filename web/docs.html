@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Docs — YEkos</title>
+<meta name="description" content="YEkos user guide, key file format, CLI and contract reference.">
+<link rel="icon" href="emblem.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter+Tight:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body>
+<header class="top">
+  <nav class="nav mono">
+    <a class="logo" href="index.html" aria-label="YEkos home">
+      <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M3 3 L9 9 L15 3 M9 9 V16"/><circle cx="3" cy="3" r="1.3"/><circle cx="15" cy="3" r="1.3"/><circle cx="9" cy="16" r="1.3"/></svg>
+    </a>
+    <a href="vault.html">Vault</a>
+    <a href="how.html">How it works</a>
+    <a href="security.html">Security</a>
+    <a href="docs.html" class="on">Docs</a>
+  </nav>
+  <div class="right mono">
+    <a class="gh" href="https://github.com/miho1996/YEkos" target="_blank" rel="noopener">GitHub</a>
+    <a class="pill" href="vault.html">Open vault</a>
+  </div>
+</header>
+<main class="page" style="position:relative">
+<img class="emblem-bg" src="emblem.png" alt="">
+
+<div class="eyebrow mono">Docs</div>
+<h1>Using YEkos</h1>
+<p class="lead">Everything you can do in the web app, how the key file works, the command-line tool and the contract reference.</p>
+<div class="toc"><a href="#start">Quick start</a><a href="#send">Send funds</a><a href="#rotate">Rotate keys</a><a href="#file">Key file</a><a href="#cli">CLI</a><a href="#contract">Contract</a><a href="#faq">FAQ</a></div>
+
+<h2 id="start">Quick start</h2>
+<ol class="list">
+  <li>Open the <a href="vault.html">Vault</a> page and connect a browser wallet (MetaMask, Rabby…). The app adds the Elysium network if your wallet doesn't have it. You need a little HYPE for gas.</li>
+  <li>Click <b>Generate new key set</b>. It takes a few seconds. Download the key file and store it offline.</li>
+  <li>Click <b>New vault…</b>, optionally enter a guardian address, choose a time-lock and click <b>Deploy vault</b>.</li>
+  <li>Deposit HYPE on the <b>Deposit</b> tab, or send any ERC-20 token to the vault address.</li>
+</ol>
+<p>Next time, open the Vault page, load your key file and the app opens your vault automatically. To only watch a vault, paste its address: no key file is needed.</p>
+
+<h2 id="send">Send funds</h2>
+<ol class="list">
+  <li>Load your key file and open your vault. The tag <i>Your keys control this vault</i> must be shown.</li>
+  <li>On the <b>Send</b> tab choose HYPE or an ERC-20 token, enter the recipient and the amount, and click <b>Sign &amp; queue transfer</b>.</li>
+  <li>The app picks an unused one-time key, signs and sends the request. Your wallet asks you to confirm the gas.</li>
+  <li>The action appears in <b>Actions</b> as <i>Locked</i> with a countdown. When it shows <i>Ready</i>, click <b>Execute</b>.</li>
+  <li>Download the key file again so it records the key you used.</li>
+</ol>
+<p>To stop a pending action, click <b>Cancel</b> (uses one key) or, from the guardian wallet, <b>Veto</b>. The time-lock and guardian tabs work the same way.</p>
+
+<h2 id="rotate">Rotate keys</h2>
+<p>Rotate when fewer than about 20 keys remain, or right away if you think your key file was exposed.</p>
+<ol class="list">
+  <li>Open the <b>Rotate keys</b> tab and click the button. A new key set is generated.</li>
+  <li>Download the <b>new</b> key file (its name ends in <code>-NEW.json</code>) and confirm it's saved. The rotation is signed only after that.</li>
+  <li>After the time-lock, execute the rotation. The vault switches to the new root, and the app switches to the new keys. Your old key file stops working for this vault.</li>
+</ol>
+
+<h2 id="file">Key file format</h2>
+<pre><code>{
+  "format": "yekos-keys", "version": 1,
+  "secret": "0x…32 bytes…",   // never share
+  "seed":   "0x…32 bytes…",   // public, stored in the vault
+  "root":   "0x…32 bytes…",   // public, stored in the vault
+  "spent":  { "&lt;root&gt;": [0, 1, 2] },  // one-time keys already used
+  "vaults": ["0x…"],          // vaults created with this key set
+  "levels": [[…], …]          // public Merkle tree, speeds up loading
+}</code></pre>
+<p>The web app and the CLI read the same file. Files made by the CLI have no <code>levels</code>; the app rebuilds them on load.</p>
+
+<h2 id="cli">Command-line tool</h2>
+<p>For advanced users and automation. It needs Node.js and the repository.</p>
+<pre><code>npm install
+npx hardhat compile
+export DEPLOYER_KEY=…        # a wallet that pays gas only
+
+node scripts/cli.js keygen alice
+node scripts/cli.js deploy-factory
+node scripts/cli.js create-vault alice --factory 0x… --guardian 0x… --delay-hours 24
+node scripts/cli.js status 0xVAULT
+node scripts/cli.js transfer alice 0xVAULT native 0xTO 1000000000000000000
+node scripts/cli.js execute 0xVAULT 0
+node scripts/cli.js cancel alice 0xVAULT 0</code></pre>
+<p>Key files are written to <code>keys/&lt;name&gt;.secret.json</code>, which is ignored by git.</p>
+
+<h2 id="contract">Contract reference</h2>
+<h3>YEkosVault</h3>
+<table>
+  <tr><th>Function</th><th>Who</th><th>What it does</th></tr>
+  <tr><td><code>queue(kind, data, leaf, sig, path)</code></td><td>anyone with a valid signature</td><td>Checks the one-time signature and queues the action behind the time-lock.</td></tr>
+  <tr><td><code>execute(id)</code></td><td>anyone</td><td>Runs a queued action after its time-lock.</td></tr>
+  <tr><td><code>cancelSigned(id, leaf, sig, path)</code></td><td>owner (signature)</td><td>Cancels a pending action immediately.</td></tr>
+  <tr><td><code>cancel(id)</code></td><td>guardian</td><td>Cancels a pending action. The guardian can do nothing else.</td></tr>
+  <tr><td><code>messageHash(kind, data, id)</code></td><td>view</td><td>The digest that must be signed.</td></tr>
+  <tr><td><code>pending(id)</code>, <code>isLeafUsed(leaf)</code></td><td>view</td><td>State of an action and of a key.</td></tr>
+</table>
+<h3>Action kinds</h3>
+<table>
+  <tr><th>Kind</th><th>Data</th></tr>
+  <tr><td><code>1</code> Transfer</td><td><code>abi.encode(address token, address to, uint256 amount)</code>; token <code>0x0</code> = HYPE</td></tr>
+  <tr><td><code>2</code> Rotate</td><td><code>abi.encode(bytes32 newRoot, bytes32 newSeed)</code>; only with key #255</td></tr>
+  <tr><td><code>3</code> Guardian</td><td><code>abi.encode(address guardian)</code>; <code>0x0</code> removes it</td></tr>
+  <tr><td><code>4</code> Time-lock</td><td><code>abi.encode(uint64 seconds)</code>; 3600 – 2592000</td></tr>
+  <tr><td><code>5</code> Cancel</td><td><code>abi.encode(uint256 id)</code>; used by <code>cancelSigned</code></td></tr>
+</table>
+<h3>Signed message</h3>
+<pre><code>keccak256(abi.encode(
+  keccak256("YEKOS_VAULT_V1"), chainId, vault, epoch, id, kind, keccak256(data)
+))</code></pre>
+<h3>Errors</h3>
+<table>
+  <tr><th>Error</th><th>Meaning</th></tr>
+  <tr><td><code>BadSignature</code></td><td>Wrong key file, or another action was queued first (the action id changed).</td></tr>
+  <tr><td><code>LeafUsed</code></td><td>That one-time key was already used.</td></tr>
+  <tr><td><code>BadLeaf</code></td><td>Key #255 used for something other than rotation, or an index out of range.</td></tr>
+  <tr><td><code>TooEarly</code></td><td>The time-lock hasn't ended.</td></tr>
+  <tr><td><code>AlreadyDone</code> / <code>NotFound</code></td><td>The action was already executed or cancelled, or doesn't exist.</td></tr>
+  <tr><td><code>NotGuardian</code></td><td>Only the guardian can call <code>cancel</code>.</td></tr>
+  <tr><td><code>BadData</code></td><td>Invalid parameters.</td></tr>
+  <tr><td><code>TransferFailed</code></td><td>Not enough balance, or the token refused the transfer.</td></tr>
+</table>
+
+<h2 id="faq">FAQ</h2>
+<h3>Why do I need a normal wallet at all?</h3>
+<p>Elysium transactions are paid in HYPE from an ordinary account. That account only pays gas. It can't move vault funds.</p>
+<h3>What if I reject the transaction in my wallet?</h3>
+<p>The one-time key is still marked as used, for safety. Nothing else happens. You have 255 keys.</p>
+<h3>Can I use my vault from another computer?</h3>
+<p>Yes. Load the latest copy of your key file there. Download it again after signing, and carry that copy back.</p>
+<h3>Can I withdraw immediately in an emergency?</h3>
+<p>No. Every withdrawal waits for the time-lock. That is what protects you if your key file is stolen. Choose the time-lock with that in mind.</p>
+<h3>Can the YEkos team access my funds?</h3>
+<p>No. There is no admin key and no upgrade mechanism. Only your key file controls your vault.</p>
+
+<div class="next"><a href="security.html"><span>← Previous</span>Security</a><a class="r" href="vault.html"><span>Next →</span>Open the vault</a></div>
+</main>
+<footer class="foot mono">
+  <span>YEkos · prototype · Elysium 99901</span>
+  <span><a href="how.html">How it works</a><a href="security.html">Security</a><a href="docs.html">Docs</a><a href="legal.html">Legal</a></span>
+</footer>
+</body>
+</html>
