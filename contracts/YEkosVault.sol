@@ -19,6 +19,12 @@ interface IERC20Minimal {
 ///   signature) or by an optional guardian address. The guardian can only cancel;
 ///   it can never move funds or change settings.
 /// - Leaf 255 is reserved for key rotation, so the vault can never run out of keys.
+/// - Recovery: if the owner loses the key file, the guardian can start a move to a new
+///   key set chosen by the owner. It waits RECOVERY_DELAY (30 days), during which the
+///   owner can cancel it with a one-time signature. A thief holding the old key file
+///   could cancel it too, which is why the time-lock and guardian veto come first.
+/// - The guardian cannot veto a change of guardian, so a lost or hostile guardian can
+///   always be replaced by the owner after the normal delay.
 ///
 /// Security notes:
 /// - A one-time key MUST NEVER sign two different messages. Clients must mark a leaf
@@ -35,10 +41,12 @@ contract YEkosVault {
     uint8 public constant KIND_GUARDIAN = 3; // abi.encode(address newGuardian)
     uint8 public constant KIND_DELAY = 4; // abi.encode(uint64 newDelay)
     uint8 public constant KIND_CANCEL = 5; // abi.encode(uint256 id) — executed immediately
+    uint8 public constant KIND_RECOVER = 6; // abi.encode(bytes32 newRoot, bytes32 newSeed) — started by the guardian
 
     uint256 public constant ROTATION_LEAF = 255;
     uint64 public constant MIN_DELAY = 1 hours;
     uint64 public constant MAX_DELAY = 30 days;
+    uint64 public constant RECOVERY_DELAY = 30 days;
 
     // ---------------------------------------------------------------- state
 
@@ -68,6 +76,7 @@ contract YEkosVault {
     event Rotated(uint32 epoch, bytes32 root, bytes32 seed);
     event GuardianChanged(address guardian);
     event DelayChanged(uint64 delay);
+    event RecoveryStarted(uint256 indexed id, bytes32 newRoot, uint64 unlockAt);
 
     // ---------------------------------------------------------------- errors
 
@@ -81,6 +90,7 @@ contract YEkosVault {
     error TooEarly();
     error NotGuardian();
     error TransferFailed();
+    error GuardianCannotVeto();
 
     // ---------------------------------------------------------------- setup
 
@@ -150,10 +160,26 @@ contract YEkosVault {
         _cancel(id);
     }
 
-    /// @notice The guardian can cancel any pending action. It cannot do anything else.
+    /// @notice The guardian can cancel pending actions, except a change of guardian, and can
+    ///         start a recovery. It can never move funds or change other settings.
     function cancel(uint256 id) external {
-        if (msg.sender != guardian || guardian == address(0)) revert NotGuardian();
+        _onlyGuardian();
+        if (_pending[id].kind == KIND_GUARDIAN) revert GuardianCannotVeto();
         _cancel(id);
+    }
+
+    /// @notice Starts moving the vault to a new key set (the owner's new root and seed) when the
+    ///         owner has lost the key file. Executable after RECOVERY_DELAY unless cancelled.
+    function startRecovery(bytes32 newRoot, bytes32 newSeed) external returns (uint256 id) {
+        _onlyGuardian();
+        if (newRoot == bytes32(0)) revert BadData();
+        id = nonce;
+        nonce = id + 1;
+        uint64 unlockAt = uint64(block.timestamp) + RECOVERY_DELAY;
+        bytes memory data = abi.encode(newRoot, newSeed);
+        _pending[id] = Pending({kind: KIND_RECOVER, done: false, unlockAt: unlockAt, data: data});
+        emit Queued(id, KIND_RECOVER, type(uint256).max, unlockAt, data);
+        emit RecoveryStarted(id, newRoot, unlockAt);
     }
 
     /// @notice Executes a pending action after its delay. Callable by anyone.
@@ -169,7 +195,7 @@ contract YEkosVault {
         if (kind == KIND_TRANSFER) {
             (address token, address to, uint256 amount) = abi.decode(data, (address, address, uint256));
             _send(token, to, amount);
-        } else if (kind == KIND_ROTATE) {
+        } else if (kind == KIND_ROTATE || kind == KIND_RECOVER) {
             (bytes32 newRoot, bytes32 newSeed) = abi.decode(data, (bytes32, bytes32));
             root = newRoot;
             seed = newSeed;
@@ -187,6 +213,10 @@ contract YEkosVault {
     }
 
     // ---------------------------------------------------------------- internal
+
+    function _onlyGuardian() internal view {
+        if (msg.sender != guardian || guardian == address(0)) revert NotGuardian();
+    }
 
     function _consume(uint256 leaf, bytes32 m, bytes32[67] calldata sig, bytes32[8] calldata path) internal {
         if (leaf >= WOTS.LEAVES) revert BadLeaf();

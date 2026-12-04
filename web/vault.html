@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Vault — YEkos</title>
-<link rel="icon" href="emblem.png">
+<link rel="icon" href="favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter+Tight:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/site.css">
@@ -88,6 +88,10 @@
 
   .banner { max-width: 1240px; margin: 18px auto 0; padding: 0 26px; }
   .hidden { display: none !important; }
+  .linkbtn { background: none; border: 0; color: var(--dim); font: 12px "Inter Tight", sans-serif; margin-top: 12px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; padding: 0; }
+  .linkbtn:hover { color: var(--fg); }
+  .vlist .row { justify-content: space-between; flex-wrap: nowrap; }
+  .vlist .meta { font: 10.5px "IBM Plex Mono", monospace; color: var(--dim); white-space: nowrap; }
   .spin { width: 12px; height: 12px; border: 1.5px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: sp .7s linear infinite; display: inline-block; }
   @keyframes sp { to { transform: rotate(360deg); } }
 
@@ -150,6 +154,7 @@
           <label class="btn block" style="margin:0;color:var(--fg)" for="keyFile">Load key file</label>
           <input type="file" id="keyFile" accept=".json,application/json" class="hidden">
         </div>
+        <button class="linkbtn" id="recoverKitBtn">Lost your key file?</button>
         <div class="bar hidden" id="genBar"><i></i></div>
       </div>
       <div id="keyLoaded" class="hidden">
@@ -173,7 +178,7 @@
         <input id="openAddr" placeholder="0x…" autocomplete="off" spellcheck="false">
         <button class="btn" id="openBtn">Open</button>
       </div>
-      <div id="recent" class="stack" style="margin-top:10px"></div>
+      <div id="recent" class="stack vlist" style="margin-top:10px"></div>
       <div style="border-top:1px solid var(--line2);margin:14px 0 4px"></div>
       <label>Create a new vault</label>
       <button class="btn block" id="createToggle">New vault…</button>
@@ -207,13 +212,15 @@
         </div>
         <div class="row">
           <span class="tag" id="vKeyTag"></span>
+          <a class="btn sm" id="explorerLink" target="_blank" rel="noopener">Explorer ↗</a>
           <button class="btn sm" id="refreshBtn">Refresh</button>
           <button class="btn sm" id="closeBtn">Close</button>
         </div>
       </div>
 
+      <div class="notice hidden" id="recAlert" style="margin-bottom:14px"></div>
       <div class="stats">
-        <div><div class="l">Balance</div><div class="v" id="vBal">—</div></div>
+        <div><div class="l">Balance</div><div class="v" id="vBal">—</div><div class="hint mono" id="vUsd" style="margin-top:2px"></div></div>
         <div><div class="l">Time-lock</div><div class="v" id="vDelay">—</div></div>
         <div><div class="l">Keys used</div><div class="v" id="vUsed">—</div></div>
         <div><div class="l">Pending</div><div class="v" id="vPend">—</div></div>
@@ -227,6 +234,7 @@
             <button data-t="guardian">Guardian</button>
             <button data-t="delay">Time-lock</button>
             <button data-t="rotate">Rotate keys</button>
+            <button data-t="recovery">Recovery</button>
           </div>
 
           <div class="tabpane on" data-p="deposit">
@@ -266,6 +274,25 @@
             <button class="btn primary block" style="margin-top:12px" type="submit">Sign &amp; queue change</button>
           </form>
 
+          <div class="tabpane" data-p="recovery">
+            <div id="recGuard" class="hidden">
+              <p class="hint" style="margin-top:0">You are this vault's guardian. If the owner lost their key file, they make a new key set ("Lost your key file?") and send you its recovery code. You start the recovery here; it can be executed after <b>30 days</b> unless the owner cancels it.</p>
+              <label for="recCode">Owner's recovery code</label>
+              <input id="recCode" placeholder="yekos-recover:0x…:0x…" autocomplete="off" spellcheck="false">
+              <button class="btn primary block" style="margin-top:12px" id="recStartBtn">Start 30-day recovery</button>
+            </div>
+            <div id="recOther">
+              <p class="hint" style="margin-top:0">Lost your key file? The vault's guardian can move it to a new key set that you create. It takes 30 days, and you (or anyone holding your old key file) can cancel it during that time.</p>
+              <ol class="list" style="font-size:13px">
+                <li>Click <b>Lost your key file?</b> in step 2 and save the new, password-protected key file.</li>
+                <li>Send the recovery code it shows to your guardian. It contains only public data.</li>
+                <li>Your guardian connects their wallet here and starts the recovery.</li>
+                <li>After 30 days, execute it and load your new key file.</li>
+              </ol>
+              <p class="hint">No guardian? Then a lost key file can't be recovered. Set one on the Guardian tab while you still have your keys.</p>
+            </div>
+          </div>
+
           <div class="tabpane" data-p="rotate">
             <p class="hint" style="margin-top:0">Generates a fresh key set and moves the vault to it, using the reserved key #255. Do this when fewer than ~20 keys are left, or if you think your key file was exposed. You must download the new key file before the rotation is signed.</p>
             <div class="bar hidden" id="rotBar"><i></i></div>
@@ -291,11 +318,21 @@
       </div>
 
       <div class="panel" style="margin-top:14px">
+        <div class="hd"><span class="t">Assets</span><span class="st mono dim" id="assetNote"></span></div>
+        <table class="pend"><thead><tr><th>Asset</th><th>Balance</th><th>Value</th></tr></thead><tbody id="assetBody"></tbody></table>
+      </div>
+
+      <div class="panel" style="margin-top:14px">
         <div class="hd"><span class="t">Actions</span><span class="st mono dim" id="pendNote"></span></div>
         <table class="pend">
           <thead><tr><th>#</th><th>Action</th><th>Status</th><th></th></tr></thead>
           <tbody id="pendBody"></tbody>
         </table>
+      </div>
+
+      <div class="panel" style="margin-top:14px">
+        <div class="hd"><span class="t">History</span><span class="st mono dim" id="histNote"></span></div>
+        <table class="pend"><thead><tr><th>When</th><th>Event</th><th>Tx</th></tr></thead><tbody id="histBody"></tbody></table>
       </div>
     </div>
   </section>

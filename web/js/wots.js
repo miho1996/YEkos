@@ -2,8 +2,8 @@
 import { keccak256, getBytes, hexlify, randomBytes, AbiCoder, toUtf8Bytes } from "../vendor/ethers.min.js";
 
 export const W_MAX = 15, LEN = 67, HEIGHT = 8, LEAVES = 256, ROTATION_LEAF = 255;
-export const KIND = { TRANSFER: 1, ROTATE: 2, GUARDIAN: 3, DELAY: 4, CANCEL: 5 };
-export const KIND_NAME = { 1: "Transfer", 2: "Rotate keys", 3: "Change guardian", 4: "Change delay", 5: "Cancel" };
+export const KIND = { TRANSFER: 1, ROTATE: 2, GUARDIAN: 3, DELAY: 4, CANCEL: 5, RECOVER: 6 };
+export const KIND_NAME = { 1: "Transfer", 2: "Rotate keys", 3: "Change guardian", 4: "Change delay", 5: "Cancel", 6: "Recovery" };
 export const NATIVE = "0x0000000000000000000000000000000000000000";
 
 const coder = AbiCoder.defaultAbiCoder();
@@ -131,6 +131,7 @@ export const decode = {
   2: (d) => { const [root, seed] = coder.decode(["bytes32", "bytes32"], d); return { root, seed }; },
   3: (d) => ({ guardian: coder.decode(["address"], d)[0] }),
   4: (d) => ({ delay: coder.decode(["uint64"], d)[0] }),
+  6: (d) => { const [root, seed] = coder.decode(["bytes32", "bytes32"], d); return { root, seed }; },
 };
 
 /// Mirror of YEkosVault.messageHash.

@@ -5,7 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>YEkos — Quantum-resistant vault on Elysium</title>
 <meta name="description" content="A vault on Elysium protected by hash-based, post-quantum one-time keys, a time-lock and a guardian.">
-<link rel="icon" href="emblem.png">
+<link rel="icon" href="favicon.png">
+<link rel="modulepreload" href="vendor/three.module.min.js">
+<link rel="preload" as="image" href="tex/coin-height.jpg">
+<link rel="preload" as="image" href="tex/coin-color.jpg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter+Tight:wght@400;500&display=swap" rel="stylesheet">
 <style>
@@ -52,6 +55,9 @@
   .card { position: absolute; right: 26px; bottom: calc(34% + 12px); display: flex; gap: 16px; width: 360px; }
   .card .thumb { width: 120px; height: 120px; flex: none; border: 1px dashed var(--line); position: relative; overflow: hidden; }
   .card .thumb canvas { width: 100%; height: 100%; display: block; }
+  .card .thumb canvas.spin { animation: spin 56.5s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .card .thumb canvas.spin { animation: none; } }
   .card .meta { display: flex; flex-direction: column; gap: 10px; flex: 1; }
   .chip { align-self: flex-start; border: 1px solid var(--line); border-radius: 999px; padding: 4px 9px; font-size: 10px; text-transform: uppercase; }
   .card h3 { font-weight: 400; font-size: 14px; text-transform: uppercase; }
@@ -132,7 +138,7 @@
 
 <script type="module">
 import { mountCoin } from "./js/coin.js";
-const { colorCanvas: col } = await mountCoin(document.getElementById("scene"));
+const { colorImage: col } = await mountCoin(document.getElementById("scene"));
 
 // ---------------------------------------------------------------- side card: rotating facts + mini coin
 const facts = [
@@ -160,16 +166,15 @@ async function tickBlock() {
 }
 tickBlock(); setInterval(tickBlock, 5000);
 
-const th = document.getElementById("thumb").getContext("2d");
-(function drawThumb() {
-  th.fillStyle = "#0b0b0b"; th.fillRect(0, 0, 240, 240);
-  th.save(); th.translate(120, 120); th.rotate(performance.now() / 9000);
-  th.beginPath(); th.arc(0, 0, 105, 0, Math.PI * 2); th.clip();
-  th.filter = "grayscale(1) contrast(1.4) brightness(1.9)";
-  th.drawImage(col, -105, -105, 210, 210);
-  th.restore();
-  requestAnimationFrame(drawThumb);
-})();
+// mini coin: drawn once, then turned by CSS (no per-frame canvas work)
+const thumb = document.getElementById("thumb"), th = thumb.getContext("2d");
+th.fillStyle = "#0b0b0b"; th.fillRect(0, 0, 240, 240);
+th.save(); th.translate(120, 120);
+th.beginPath(); th.arc(0, 0, 105, 0, Math.PI * 2); th.clip();
+th.filter = "grayscale(1) contrast(1.4) brightness(1.9)";
+th.drawImage(col, -105, -105, 210, 210);
+th.restore();
+thumb.classList.add("spin");
 </script>
 </body>
 </html>

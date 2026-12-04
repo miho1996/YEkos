@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Security — YEkos</title>
 <meta name="description" content="YEkos threat model, key file handling and best practice.">
-<link rel="icon" href="emblem.png">
+<link rel="icon" href="favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter+Tight:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/site.css">
@@ -46,7 +46,7 @@
 </table>
 
 <h2 id="keys">Your key file</h2>
-<p>The key file holds the secret that generates all 256 one-time keys. It is created in your browser and is never sent anywhere. The site stores no secrets: only the list of used key numbers and recently opened vault addresses, in your browser's local storage.</p>
+<p>The key file holds the secret that generates all 256 one-time keys. It is created in your browser and is never sent anywhere. The secret is encrypted with your password (scrypt N=2<sup>17</sup>, AES-256-GCM), so a stolen file alone is not enough: the thief also needs the password, and each guess costs about a second. The site stores no secrets: only the list of used key numbers and recently opened vault addresses, in your browser's local storage.</p>
 <ul class="list">
   <li>Store it offline: an encrypted USB drive or an encrypted backup. Keep two copies in different places.</li>
   <li>Never upload it to cloud chats or messengers, and never paste it into a website.</li>
@@ -59,7 +59,8 @@
 
 <h2 id="practice">Best practice</h2>
 <ol class="list">
-  <li>Set a guardian: a hardware wallet that you don't use for anything else.</li>
+  <li>Set a guardian: a hardware wallet that you don't use for anything else. Give it a recovery code, or run the watchtower bot with it.</li>
+  <li>Use a long, unique password for the key file. Keep a recovery kit separately.</li>
   <li>Keep the 24-hour time-lock (or longer) for larger amounts.</li>
   <li>Check the Actions list regularly. An action you didn't queue means your key file leaked: cancel it and rotate.</li>
   <li>Rotate when fewer than about 20 keys remain.</li>
@@ -72,10 +73,12 @@
   <li>ERC-20 tokens are only as safe as their own contracts.</li>
   <li>The time-lock protects you only if someone notices and cancels. Without a guardian, that someone has to be you.</li>
   <li>Tokens with transfer fees or rebasing may behave unexpectedly.</li>
+  <li>Recovery trusts the guardian for 30 days: if both your key file is lost and the guardian is hostile, the guardian can take over unless you cancel in time with the old keys.</li>
+  <li>No independent audit yet. The code, tests and a self-review are public in the repository.</li>
 </ul>
 
 <h2 id="report">Report a bug</h2>
-<p>If you find a vulnerability, please contact the team privately before publishing it. Do not test on vaults that aren't yours.</p>
+<p>If you find a vulnerability, please contact the team privately before publishing it, as described in <code>SECURITY.md</code>. Do not test on vaults that aren't yours.</p>
 
 <div class="next"><a href="how.html"><span>← Previous</span>How it works</a><a class="r" href="docs.html"><span>Next →</span>Docs</a></div>
 </main>

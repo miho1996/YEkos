@@ -7,3 +7,4 @@ coverage.json
 .env
 keys/
 *.secret.json
+verify/

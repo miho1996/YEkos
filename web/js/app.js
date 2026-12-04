@@ -5,6 +5,7 @@ import {
   formatUnits, parseUnits, isAddress, getAddress, ZeroAddress,
 } from "../vendor/ethers.min.js";
 import { VAULT_ABI, VAULT_BYTECODE } from "./contracts.js";
+import { deriveKey, seal, unseal, isEncrypted, strength } from "./keyfile.js";
 import {
   KIND, KIND_NAME, NATIVE, LEAVES, ROTATION_LEAF, encode, decode, messageHash, sign, verify, leafOf, checkLevels,
 } from "./wots.js";
@@ -15,13 +16,16 @@ const DEV_RPC = params.get("rpc"); // local testing: vault.html?rpc=http://127.0
 const CHAIN = {
   id: 99901, name: "Elysium", symbol: "HYPE",
   rpc: DEV_RPC || "https://rpc.elysium.kinetiq.xyz",
+  explorer: DEV_RPC ? null : "https://elyscan.live", // third-party explorer
 };
+const txLink = (h, label) => CHAIN.explorer ? `<a href="${CHAIN.explorer}/tx/${h}" target="_blank" rel="noopener" class="mono dim">${label}</a>` : `<span class="addr mono dim" data-copy="${h}" title="Copy transaction hash">${label}</span>`;
 const ERC20_ABI = [
   "function symbol() view returns (string)", "function decimals() view returns (uint8)",
   "function balanceOf(address) view returns (uint256)",
 ];
 const ERRORS = {
   BadKind: "Unknown action type.",
+  GuardianCannotVeto: "The guardian can't veto a change of guardian.",
   BadLeaf: "This one-time key can't be used for this action.",
   LeafUsed: "This one-time key was already used on-chain.",
   BadSignature: "Signature rejected: the key file doesn't match this vault, or another action was queued at the same moment. Try again.",
@@ -40,12 +44,16 @@ const st = {
   wallet: null,        // BrowserProvider
   account: null,
   chainOk: false,
-  file: null,          // key file object (contains the secret)
+  file: null,          // key file object (contains the secret, in memory only)
+  dk: null,            // key derived from the file password, to re-encrypt downloads
   dirty: false,        // file changed since last download
   vault: null,         // open vault address
   info: null,          // last loaded vault state
   tokens: {},          // token metadata cache
   busy: false,
+  price: null,         // HYPE in USD
+  assets: [],          // ERC-20 tokens the open vault has received
+  history: [],
 };
 
 // ---------------------------------------------------------------- dom helpers
@@ -95,6 +103,9 @@ function ask(title, body, yes = "Confirm", { danger = false, noCancel = false } 
     $("dlgNo").onclick = () => done(false);
     d.oncancel = (e) => { if (noCancel) e.preventDefault(); else done(false); };
     d.showModal();
+    const pw1 = $("pw1"), meter = $("pwMeter");
+    if (pw1) { pw1.focus(); if (meter) pw1.oninput = () => { const v = strength(pw1.value); meter.style.width = `${(v + 1) * 20}%`; meter.style.background = v < 2 ? "var(--bad)" : v < 3 ? "var(--warn)" : "var(--ok)"; }; }
+    d.querySelectorAll("input").forEach((inp) => { inp.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); done(true); } }; });
   });
 }
 
@@ -243,8 +254,34 @@ function genKeys(bar) {
   });
 }
 
+/// Asks for a password. With `confirm`, asks twice and requires a reasonable strength.
+async function askPassword({ title, intro = "", confirm = false }) {
+  for (;;) {
+    const ok = await ask(title, `${intro}
+      <label for="pw1">Password</label><input id="pw1" type="password" autocomplete="${confirm ? "new-password" : "current-password"}">
+      ${confirm ? `<div class="bar" style="margin-top:6px"><i id="pwMeter"></i></div><div class="hint" id="pwHint">At least 10 characters. A few random words work well.</div>
+      <label for="pw2">Repeat password</label><input id="pw2" type="password" autocomplete="new-password">` : ""}`, "Continue");
+    if (!ok) return null;
+    const p1 = $("pw1").value, p2 = confirm ? $("pw2").value : "";
+    if (!confirm) { if (p1) return p1; continue; }
+    if (p1.length < 10) { toast("Use at least 10 characters.", "bad", 3000); continue; }
+    if (strength(p1) < 2) { toast("That password is too easy to guess. Add more words or characters.", "bad", 4000); continue; }
+    if (p1 !== p2) { toast("The passwords don't match.", "bad", 3000); continue; }
+    return p1;
+  }
+}
+
+/// Asks for a new password and derives the encryption key (with progress).
+async function newPassword(intro) {
+  const pw = await askPassword({ title: "Protect your key file", confirm: true,
+    intro: intro || `<p>Your key file will be encrypted with this password. Without the password the file is useless to a thief, and useless to you: <b>don't forget it</b>. Nobody can reset it.</p>` });
+  if (!pw) return null;
+  const t = toast(`<span class="spin"></span> Securing key file…`, "", 0);
+  try { return await deriveKey(pw); } finally { t.remove(); }
+}
+
 function newFile(k) {
-  return { format: "yekos-keys", version: 1, created: new Date().toISOString(), secret: k.secret, seed: k.seed, root: k.root, spent: {}, vaults: [], levels: k.levels };
+  return { format: "yekos-keys", version: 2, created: new Date().toISOString(), secret: k.secret, seed: k.seed, root: k.root, spent: {}, vaults: [], levels: k.levels };
 }
 
 function downloadFile(f, name) {
@@ -256,34 +293,56 @@ function downloadFile(f, name) {
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 
-function saveCurrent() {
+async function saveCurrent() {
   if (!st.file) return;
-  downloadFile(st.file);
+  if (!st.dk) { st.dk = await newPassword(); if (!st.dk) return; }
+  downloadFile(await seal(st.file, st.dk));
   st.dirty = false;
   renderKeys();
 }
 
 async function onGenerate() {
   await busy($("genBtn"), "Generating…", async () => {
+    const dk = await newPassword();
+    if (!dk) return;
     const k = await genKeys($("genBar"));
     st.file = newFile(k);
+    st.dk = dk;
     st.dirty = true;
     renderKeys();
     await ask("Save your key file", `<p>Your new quantum key set is ready. <b>The key file is the only way to move funds out of your vault.</b></p>
-      <ul class="list"><li>Store it offline (USB drive, encrypted backup). Make two copies.</li>
+      <ul class="list"><li>It is encrypted with your password. Store it offline anyway (USB drive, backup). Make two copies.</li>
       <li>Never upload it, paste it into chats, or share it.</li>
       <li>Download a fresh copy after you sign actions, so it remembers which one-time keys were used.</li></ul>`, "Download key file", { noCancel: true });
-    saveCurrent();
+    await saveCurrent();
     toast("Key set generated and downloaded.", "ok");
   });
 }
 
 async function onLoadFile(file) {
   await busy(null, "", async () => {
-    let f;
+    let f, dk = null, legacy = false;
     try { f = JSON.parse(await file.text()); } catch { throw new Error("That file isn't valid JSON."); }
     const hex32 = (x) => typeof x === "string" && /^0x[0-9a-fA-F]{64}$/.test(x);
-    if (!hex32(f.secret) || !hex32(f.seed) || !hex32(f.root)) throw new Error("Not a YEkos key file (needs secret, seed and root).");
+    if (!hex32(f.seed) || !hex32(f.root)) throw new Error("Not a YEkos key file.");
+    if (isEncrypted(f)) {
+      for (;;) {
+        const pw = await askPassword({ title: "Unlock key file", intro: `<p class="hint" style="margin-top:0">Key set <span class="mono">${short(f.root, 10)}</span></p>` });
+        if (!pw) return;
+        const t = toast(`<span class="spin"></span> Unlocking…`, "", 0);
+        try { const r = await unseal(f, pw); f = r.file; dk = r.dk; break; }
+        catch (e) { toast(esc(e.message), "bad", 4000); }
+        finally { t.remove(); }
+      }
+    } else if (hex32(f.secret)) {
+      const go = await ask("This key file has no password", `<p>Anyone who gets this file can sign with your keys. Set a password now: the app will give you a protected copy to download.</p>
+        <p class="hint">After saving the protected copy, delete the old unprotected file.</p>`, "Set a password");
+      if (!go) return;
+      dk = await newPassword();
+      if (!dk) return;
+      legacy = true;
+    }
+    if (!hex32(f.secret)) throw new Error("Not a YEkos key file (no secret).");
     f.spent ||= {}; f.vaults ||= [];
     const t = toast(`<span class="spin"></span> Checking key file…`, "", 0);
     try {
@@ -303,12 +362,14 @@ async function onLoadFile(file) {
       }
     } finally { t.remove(); }
     st.file = f;
-    st.dirty = false;
+    st.dk = dk;
+    st.dirty = legacy; // an unprotected file must be saved again, encrypted
     // merge spent leaves recorded in this browser into the file, and vice versa
     const merged = localSpent(f.root);
     LS.set(spentKey(f.root), [...merged]);
     f.spent[f.root] = [...merged];
     renderKeys();
+    renderRecent();
     toast("Key file loaded.", "ok", 2500);
     if (!st.vault && f.vaults.length) { try { await doOpen(f.vaults[f.vaults.length - 1]); } catch {} }
     else if (st.vault) renderVault();
@@ -373,6 +434,7 @@ async function doOpen(addr) {
     try { await loadVault(); }
     catch (e) { st.vault = null; throw new Error("This address is not a YEkos vault."); }
     rememberVault(addr);
+    if (st.file && st.info.root === st.file.root && !st.file.vaults.some((x) => x.toLowerCase() === addr.toLowerCase())) { st.file.vaults.push(addr); st.dirty = true; renderKeys(); }
     history.replaceState(null, "", `#${addr}`);
     $("openAddr").value = "";
   }
@@ -421,6 +483,104 @@ async function loadVault() {
   }
   renderVault();
   renderKeys();
+  loadExtras(addr, seq).catch((e) => console.warn("extras", e));
+}
+
+// ---------------------------------------------------------------- assets, history, price
+async function fetchPrice() {
+  if (DEV_RPC) return null;
+  if (st.priceAt && Date.now() - st.priceAt < 60000) return st.price;
+  try {
+    const r = await fetch("https://api.coingecko.com/api/v3/simple/price?ids=hyperliquid&vs_currencies=usd");
+    const j = await r.json();
+    st.price = Number(j?.hyperliquid?.usd) || null;
+    st.priceAt = Date.now();
+  } catch {}
+  return st.price;
+}
+
+const TRANSFER_TOPIC = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
+const pad32 = (a) => "0x" + a.toLowerCase().replace(/^0x/, "").padStart(64, "0");
+const blockTimes = {};
+
+async function loadExtras(addr, seq) {
+  const [own, incoming] = await Promise.all([
+    st.rp.getLogs({ address: addr, fromBlock: 0, toBlock: "latest" }).catch(() => null),
+    st.rp.getLogs({ topics: [TRANSFER_TOPIC, null, pad32(addr)], fromBlock: 0, toBlock: "latest" }).catch(() => null),
+    fetchPrice(),
+  ]);
+  if (seq !== loadSeq || addr !== st.vault) return;
+
+  // tokens ever received -> current balances
+  const tokens = [...new Set((incoming || []).map((l) => getAddress(l.address)))];
+  const assets = await Promise.all(tokens.map(async (t) => {
+    const meta = await tokenMeta(t);
+    let bal = 0n;
+    try { bal = await new Contract(t, ERC20_ABI, st.rp).balanceOf(addr); } catch {}
+    return { token: t, ...meta, bal };
+  }));
+  st.assets = assets.filter((a) => a.bal > 0n);
+
+  // history: vault events + incoming token transfers, newest first
+  const ev = [];
+  for (const l of own || []) {
+    let p; try { p = iface.parseLog(l); } catch { continue; }
+    if (!p) continue;
+    ev.push({ l, name: p.name, a: p.args });
+  }
+  for (const l of incoming || []) ev.push({ l, name: "TokenIn", a: { token: getAddress(l.address), from: getAddress("0x" + l.topics[1].slice(26)), amount: BigInt(l.data) } });
+  ev.sort((x, y) => y.l.blockNumber - x.l.blockNumber || y.l.index - x.l.index);
+  const shown = ev.filter((e) => e.name !== "RecoveryStarted").slice(0, 30);
+  const need = [...new Set(shown.map((e) => e.l.blockNumber))].filter((b) => !blockTimes[b]);
+  await Promise.all(need.map((b) => st.rp.getBlock(b).then((blk) => { if (blk) blockTimes[b] = blk.timestamp; }).catch(() => {})));
+  for (const e of shown) if (e.name === "TokenIn") await tokenMeta(e.a.token);
+  if (seq !== loadSeq || addr !== st.vault) return;
+  st.history = shown;
+  st.historyTotal = ev.length;
+  renderVault();
+}
+
+function renderAssets() {
+  const i = st.info;
+  const rows = [`<tr><td class="kind">${CHAIN.symbol} <span class="dim">native</span></td><td class="mono">${fmt(i.bal, 18, 6)}</td><td class="mono">${st.price ? "$" + (Number(formatUnits(i.bal, 18)) * st.price).toLocaleString("en-US", { maximumFractionDigits: 2 }) : "—"}</td></tr>`];
+  for (const a of st.assets) rows.push(`<tr><td class="kind">${esc(a.symbol)} <span class="addr dim" data-copy="${a.token}" style="text-transform:none">${short(a.token)}</span></td><td class="mono">${fmt(a.bal, a.decimals, 6)}</td><td class="dim">—</td></tr>`);
+  $("assetBody").innerHTML = rows.join("");
+  $("assetNote").textContent = st.price ? `HYPE $${st.price.toLocaleString("en-US")}` : "";
+  // offer held tokens in the Send form
+  const sel = $("sAsset"), cur = sel.value;
+  sel.innerHTML = `<option value="native">${CHAIN.symbol} (native)</option>` + st.assets.map((a) => `<option value="${a.token}">${esc(a.symbol)} · ${short(a.token)}</option>`).join("") + `<option value="erc20">Other ERC-20 token…</option>`;
+  if ([...sel.options].some((o) => o.value === cur)) sel.value = cur;
+  show("sTokenWrap", sel.value === "erc20");
+}
+
+function ago(ts) {
+  if (!ts) return "";
+  const d = chainNow() - ts;
+  if (d < 90) return "just now";
+  if (d < 3600) return `${Math.round(d / 60)} min ago`;
+  if (d < 86400) return `${Math.round(d / 3600)} h ago`;
+  return new Date(ts * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+}
+
+function renderHistory() {
+  const rows = (st.history || []).map((e) => {
+    const a = e.a;
+    let text;
+    switch (e.name) {
+      case "Received": text = `Deposit <b>${fmt(a.amount)} ${CHAIN.symbol}</b> from <span class="addr" data-copy="${a.from}">${short(a.from)}</span>`; break;
+      case "TokenIn": { const t = st.tokens[a.token.toLowerCase()] || { symbol: "TOKEN", decimals: 18 }; text = `Deposit <b>${fmt(a.amount, t.decimals)} ${esc(t.symbol)}</b> from <span class="addr" data-copy="${a.from}">${short(a.from)}</span>`; break; }
+      case "Queued": text = `Queued #${a.id}: ${KIND_NAME[Number(a.kind)] || a.kind}${Number(a.leaf) < 256 ? ` · key #${a.leaf}` : " · by guardian"}`; break;
+      case "Executed": text = `Executed #${a.id}: ${KIND_NAME[Number(a.kind)] || a.kind}`; break;
+      case "Cancelled": text = `Cancelled #${a.id}${st.info && a.by === st.info.guardian ? " by guardian" : ""}`; break;
+      case "Rotated": text = `Key set ${Number(a.epoch) === 0 ? "created" : "changed"} · epoch ${a.epoch}`; break;
+      case "GuardianChanged": text = a.guardian === ZeroAddress ? "No guardian" : `Guardian set to <span class="addr" data-copy="${a.guardian}">${short(a.guardian)}</span>`; break;
+      case "DelayChanged": text = `Time-lock set to ${dur(a.delay)}`; break;
+      default: text = esc(e.name);
+    }
+    return `<tr><td class="mono dim" style="white-space:nowrap">${ago(blockTimes[e.l.blockNumber])}</td><td style="font-size:13px">${text}</td><td>${txLink(e.l.transactionHash, short(e.l.transactionHash, 8))}</td></tr>`;
+  });
+  $("histBody").innerHTML = rows.join("") || `<tr><td colspan="3" class="dim" style="padding:18px 10px">${st.history ? "No events yet." : "Loading…"}</td></tr>`;
+  $("histNote").textContent = st.historyTotal > 30 ? "Last 30 events" : "";
 }
 
 async function tokenMeta(addr) {
@@ -447,8 +607,11 @@ function renderVault() {
   const i = st.info;
   $("vAddr").textContent = short(st.vault, 10);
   $("vAddr").onclick = () => copy(st.vault, "Vault address copied");
+  const ex = $("explorerLink");
+  if (CHAIN.explorer) { ex.href = `${CHAIN.explorer}/address/${st.vault}`; show(ex, true); } else show(ex, false);
   $("vEpoch").textContent = i.epoch;
   $("vBal").innerHTML = `${fmt(i.bal, 18, 4)} <span class="dim" style="font-size:13px">${CHAIN.symbol}</span>`;
+  $("vUsd").textContent = st.price ? `≈ $${(Number(formatUnits(i.bal, 18)) * st.price).toLocaleString("en-US", { maximumFractionDigits: 2 })}` : "";
   $("vDelay").textContent = dur(i.delay);
   let usedN = 0;
   for (let l = 0; l < LEAVES; l++) if ((i.used >> BigInt(l)) & 1n) usedN++;
@@ -476,7 +639,22 @@ function renderVault() {
   $("keyGrid").innerHTML = cells.join("");
   $("keysCount").textContent = m ? `${keysLeft()} free` : `${256 - usedN} unused`;
 
+  // a recovery is pending: make sure the owner sees it
+  const rec = i.items.find((p) => !p.done && p.kind === KIND.RECOVER);
+  const ra = $("recAlert");
+  if (rec) {
+    const mine = st.file && st.file.root === rec.d?.root;
+    ra.innerHTML = mine
+      ? `<b>Recovery in progress.</b> Your guardian is moving this vault to your new key set. It can be executed in ${dur(rec.unlockAt - chainNow())}.`
+      : `<b>Your guardian started a recovery</b> to another key set (action #${rec.id}). If you did not ask for this, cancel it now with your key file.`;
+    show(ra, true);
+  } else show(ra, false);
+  const isGuard = st.account && i.guardian !== ZeroAddress && st.account === i.guardian;
+  show("recGuard", isGuard); show("recOther", !isGuard);
+
   renderActions();
+  renderAssets();
+  renderHistory();
   document.querySelectorAll("[data-copy]").forEach((el) => { el.onclick = () => copy(el.dataset.copy); });
 }
 
@@ -485,6 +663,7 @@ function detail(p) {
     const t = p.d.token === NATIVE ? { symbol: CHAIN.symbol, decimals: 18 } : st.tokens[p.d.token.toLowerCase()] || { symbol: "TOKEN", decimals: 18 };
     return `${fmt(p.d.amount, t.decimals)} ${esc(t.symbol)} → <span class="addr" data-copy="${p.d.to}">${short(p.d.to)}</span>`;
   }
+  if (p.kind === KIND.RECOVER && p.d) return `Started by guardian · new root <span class="addr" data-copy="${p.d.root}">${short(p.d.root, 8)}</span>`;
   if (p.kind === KIND.ROTATE && p.d) return `New root <span class="addr" data-copy="${p.d.root}">${short(p.d.root, 8)}</span>`;
   if (p.kind === KIND.GUARDIAN && p.d) return p.d.guardian === ZeroAddress ? "Remove guardian" : `Guardian → <span class="addr" data-copy="${p.d.guardian}">${short(p.d.guardian)}</span>`;
   if (p.kind === KIND.DELAY && p.d) return `Time-lock → ${dur(p.d.delay)}`;
@@ -502,12 +681,12 @@ function renderActions() {
     } else if (now < p.unlockAt) {
       status = `<span class="tag warn" data-until="${p.unlockAt}">Locked · ${dur(p.unlockAt - now)}</span>`;
       if (canSign) acts += `<button class="btn sm danger" data-act="cancelSigned" data-id="${p.id}">Cancel</button> `;
-      if (isGuard) acts += `<button class="btn sm danger" data-act="cancelGuard" data-id="${p.id}">Veto</button>`;
+      if (isGuard && p.kind !== KIND.GUARDIAN) acts += `<button class="btn sm danger" data-act="cancelGuard" data-id="${p.id}">Veto</button>`;
     } else {
       status = `<span class="tag ok">Ready</span>`;
       acts += `<button class="btn sm primary" data-act="execute" data-id="${p.id}">Execute</button> `;
       if (canSign) acts += `<button class="btn sm danger" data-act="cancelSigned" data-id="${p.id}">Cancel</button> `;
-      if (isGuard) acts += `<button class="btn sm danger" data-act="cancelGuard" data-id="${p.id}">Veto</button>`;
+      if (isGuard && p.kind !== KIND.GUARDIAN) acts += `<button class="btn sm danger" data-act="cancelGuard" data-id="${p.id}">Veto</button>`;
     }
     return `<tr><td class="mono">${p.id}</td><td class="kind">${KIND_NAME[p.kind] || p.kind}<div class="dim" style="text-transform:none;font-family:'Inter Tight';font-size:12.5px;letter-spacing:0;margin-top:3px">${detail(p)}</div></td><td>${status}</td><td style="text-align:right;white-space:nowrap">${acts}</td></tr>`;
   });
@@ -550,7 +729,7 @@ async function signAndSend(kind, data, summary, send) {
   const sig = sign(st.file, leaf, m);
   if (!verify(st.file.root, st.file.seed, leaf, m, sig.sig, sig.path)) throw new Error("Local signature check failed. Nothing was sent.");
   const tx = await send(v.connect(s), leaf, sig, Number(id));
-  const t = toast(`<span class="spin"></span> Sent · <span class="mono">${short(tx.hash, 10)}</span>`, "", 0);
+  const t = toast(`<span class="spin"></span> Sent · ${txLink(tx.hash, short(tx.hash, 10))}`, "", 0);
   try { await tx.wait(); } finally { t.remove(); }
   toast(`Done with key #${leaf}. <b>Download your key file</b> to keep the record of used keys.`, "ok", 9000);
   await loadVault();
@@ -570,7 +749,7 @@ async function onSend(e) {
   await busy($("sendBtn"), "Signing…", async () => {
     requireKeys();
     const native = $("sAsset").value === "native";
-    const token = native ? NATIVE : $("sToken").value.trim();
+    const token = native ? NATIVE : $("sAsset").value === "erc20" ? $("sToken").value.trim() : $("sAsset").value;
     if (!native && !isAddress(token)) throw new Error("Enter a valid token address.");
     const to = $("sTo").value.trim();
     if (!isAddress(to) || getAddress(to) === ZeroAddress) throw new Error("Enter a valid recipient address.");
@@ -622,8 +801,8 @@ async function onRotate() {
     if (!go) return;
     const k = await genKeys($("rotBar"));
     const nf = { ...newFile(k), vaults: [st.vault] };
-    await ask("Save the NEW key file", `<p>Download the new key file and store it offline <b>before</b> the rotation is signed. Without it, you would lose access to the vault after the rotation.</p>`, "Download new key file", { noCancel: true });
-    downloadFile(nf, `yekos-keys-${k.root.slice(2, 10)}-NEW.json`);
+    await ask("Save the NEW key file", `<p>Download the new key file (protected with your current password) and store it offline <b>before</b> the rotation is signed. Without it, you would lose access to the vault after the rotation.</p>`, "Download new key file", { noCancel: true });
+    downloadFile(await seal(nf, st.dk), `yekos-keys-${k.root.slice(2, 10)}-NEW.json`);
     const saved = await ask("Did the download succeed?", `<p>Check that <span class="mono">yekos-keys-${k.root.slice(2, 10)}-NEW.json</span> is saved. Only continue if it is.</p>`, "Yes, it is saved");
     if (!saved) return;
     st.file.next = { secret: k.secret, seed: k.seed, root: k.root, levels: k.levels };
@@ -631,6 +810,49 @@ async function onRotate() {
     const data = encode.rotate(k.root, k.seed);
     await signAndSend(KIND.ROTATE, data, `<p>Queue rotation to the new key root <span class="mono">${short(k.root, 10)}</span>, signed with the reserved key #255.</p>`,
       (v, leaf, s) => v.queue(KIND.ROTATE, data, leaf, s.sig, s.path));
+  });
+}
+
+/// Owner lost the key file: make a new protected key set and a code for the guardian.
+async function onRecoveryKit() {
+  const go = await ask("Lost your key file?", `<p>If your vault has a guardian, it can move the vault to a new key set. It takes 30 days.</p>
+    <ol class="list"><li>Create a new key set now and save it (password-protected).</li>
+    <li>Send the recovery code to your guardian. It holds only public data: sharing it is safe.</li>
+    <li>Your guardian starts the recovery from this page. After 30 days, execute it and load the new file.</li></ol>
+    <p class="hint">Without a guardian, a lost key file can't be recovered.</p>`, "Create new key set");
+  if (!go) return;
+  await busy($("recoverKitBtn"), "Generating…", async () => {
+    const dk = await newPassword();
+    if (!dk) return;
+    const k = await genKeys($("genBar"));
+    st.file = newFile(k);
+    st.dk = dk;
+    downloadFile(await seal(st.file, dk), `yekos-keys-${k.root.slice(2, 10)}-RECOVERY.json`);
+    st.dirty = false;
+    renderKeys();
+    const code = `yekos-recover:${k.root}:${k.seed}`;
+    await ask("Send this code to your guardian", `<p>Your new key file was downloaded. Give your guardian this recovery code:</p>
+      <pre style="white-space:pre-wrap;word-break:break-all;user-select:all" id="recCodeOut">${code}</pre>
+      <p class="hint">Also tell them your vault address. Keep the new key file safe: it will control the vault after the recovery.</p>`, "Copy code", { noCancel: true });
+    copy(code, "Recovery code copied");
+  });
+}
+
+async function onStartRecovery() {
+  await busy($("recStartBtn"), "Starting…", async () => {
+    const m = /^yekos-recover:(0x[0-9a-fA-F]{64}):(0x[0-9a-fA-F]{64})$/.exec($("recCode").value.trim());
+    if (!m) throw new Error("That isn't a valid recovery code.");
+    const s = await signer();
+    if (st.account !== st.info.guardian) throw new Error("Only the guardian wallet can start a recovery.");
+    const ok = await ask("Start recovery", `<p>Move vault <span class="mono">${short(st.vault, 8)}</span> to the key set <span class="mono">${short(m[1], 10)}</span>.</p>
+      <p class="hint">It can be executed in 30 days. The owner can cancel it with their old key file. Only do this if the owner asked you to and you have confirmed it is really them.</p>`, "Start recovery");
+    if (!ok) return;
+    const tx = await new Contract(st.vault, VAULT_ABI, s).startRecovery(m[1], m[2]);
+    const t = toast(`<span class="spin"></span> Starting recovery…`, "", 0);
+    try { await tx.wait(); } finally { t.remove(); }
+    $("recCode").value = "";
+    toast("Recovery started. It can be executed in 30 days.", "ok", 8000);
+    await loadVault();
   });
 }
 
@@ -700,7 +922,7 @@ async function onMax() {
   try {
     if (!st.info) return;
     if ($("sAsset").value === "native") { $("sAmt").value = formatUnits(st.info.bal, 18); return; }
-    const token = $("sToken").value.trim();
+    const token = $("sAsset").value === "erc20" ? $("sToken").value.trim() : $("sAsset").value;
     if (!isAddress(token)) return;
     const meta = await tokenMeta(token);
     $("sAmt").value = formatUnits(await new Contract(token, ERC20_ABI, st.rp).balanceOf(st.vault), meta.decimals);
@@ -718,13 +940,34 @@ async function onTokenInput() {
   } catch { $("sTokenInfo").textContent = "Couldn't read this token."; }
 }
 
-function renderRecent() {
-  const list = recentVaults();
-  $("recent").innerHTML = list.map((a) => `<div class="row" style="justify-content:space-between;flex-wrap:nowrap"><button class="btn sm" style="flex:1;justify-content:flex-start" data-open="${a}">${short(a, 10)}</button><button class="btn sm" title="Forget" data-forget="${a}">×</button></div>`).join("");
-  $("recent").querySelectorAll("[data-open]").forEach((b) => { b.onclick = () => openVault(b.dataset.open); });
-  $("recent").querySelectorAll("[data-forget]").forEach((b) => {
-    b.onclick = () => { LS.set(`${chainKey()}.vaults`, recentVaults().filter((x) => x !== b.dataset.forget)); renderRecent(); };
-  });
+/// "Your vaults": recently opened ones plus those recorded in the key file, with balances.
+let recentSeq = 0;
+async function renderRecent() {
+  const seq = ++recentSeq;
+  const list = [...new Set([...(st.file?.vaults || []).map((a) => getAddress(a)), ...recentVaults().map((a) => getAddress(a))])];
+  const row = (a, meta = "") => `<div class="row"><button class="btn sm" style="flex:1;justify-content:space-between;gap:10px" data-open="${a}"><span>${short(a, 8)}</span><span class="meta">${meta}</span></button><button class="btn sm" title="Remove from this list" data-forget="${a}">×</button></div>`;
+  const paint = (metas) => {
+    $("recent").innerHTML = list.length ? `<label style="margin:2px 0 0">Your vaults</label>` + list.map((a, i) => row(a, metas[i])).join("") : "";
+    $("recent").querySelectorAll("[data-open]").forEach((b) => { b.onclick = () => openVault(b.dataset.open); });
+    $("recent").querySelectorAll("[data-forget]").forEach((b) => {
+      b.onclick = () => {
+        LS.set(`${chainKey()}.vaults`, recentVaults().filter((x) => x.toLowerCase() !== b.dataset.forget.toLowerCase()));
+        if (st.file?.vaults) { st.file.vaults = st.file.vaults.filter((x) => x.toLowerCase() !== b.dataset.forget.toLowerCase()); }
+        renderRecent();
+      };
+    });
+  };
+  paint(list.map(() => ""));
+  if (!list.length || !st.rp) return;
+  const metas = await Promise.all(list.map(async (a) => {
+    try {
+      const v = new Contract(a, VAULT_ABI, st.rp);
+      const [bal, root] = await Promise.all([st.rp.getBalance(a), v.root()]);
+      const mine = st.file && st.file.root === root;
+      return `${fmt(bal, 18, 3)} ${CHAIN.symbol}${mine ? " · <span class=\"ok\">keys</span>" : ""}${a === st.vault ? " · open" : ""}`;
+    } catch { return "unavailable"; }
+  }));
+  if (seq === recentSeq) paint(metas);
 }
 
 // ---------------------------------------------------------------- wiring
@@ -734,10 +977,10 @@ function wire() {
   $("switchBtn").onclick = () => busy($("switchBtn"), "Switching…", switchChain);
   $("genBtn").onclick = onGenerate;
   $("keyFile").onchange = (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) onLoadFile(f); };
-  $("dlBtn").onclick = saveCurrent;
+  $("dlBtn").onclick = () => busy($("dlBtn"), "", saveCurrent);
   $("unloadBtn").onclick = async () => {
     if (st.dirty && !(await ask("Unsaved key file", "<p>The key file changed since you last downloaded it. Unload anyway?</p>", "Unload", { danger: true }))) return;
-    st.file = null; st.dirty = false; renderKeys(); if (st.vault) renderVault();
+    st.file = null; st.dk = null; st.dirty = false; renderKeys(); renderRecent(); if (st.vault) renderVault();
   };
   $("openBtn").onclick = () => openVault($("openAddr").value);
   $("openAddr").onkeydown = (e) => { if (e.key === "Enter") openVault($("openAddr").value); };
@@ -750,6 +993,8 @@ function wire() {
   $("guardForm").onsubmit = onGuardian;
   $("delayForm").onsubmit = onDelay;
   $("rotBtn").onclick = onRotate;
+  $("recoverKitBtn").onclick = onRecoveryKit;
+  $("recStartBtn").onclick = onStartRecovery;
   $("sMax").onclick = onMax;
   $("sAsset").onchange = () => show("sTokenWrap", $("sAsset").value === "erc20");
   $("sToken").oninput = onTokenInput;

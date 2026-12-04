@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Docs — YEkos</title>
 <meta name="description" content="YEkos user guide, key file format, CLI and contract reference.">
-<link rel="icon" href="emblem.png">
+<link rel="icon" href="favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter+Tight:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/site.css">
@@ -31,16 +31,16 @@
 <div class="eyebrow mono">Docs</div>
 <h1>Using YEkos</h1>
 <p class="lead">Everything you can do in the web app, how the key file works, the command-line tool and the contract reference.</p>
-<div class="toc"><a href="#start">Quick start</a><a href="#send">Send funds</a><a href="#rotate">Rotate keys</a><a href="#file">Key file</a><a href="#cli">CLI</a><a href="#contract">Contract</a><a href="#faq">FAQ</a></div>
+<div class="toc"><a href="#start">Quick start</a><a href="#send">Send funds</a><a href="#rotate">Rotate keys</a><a href="#recovery">Recovery</a><a href="#history">History</a><a href="#watchtower">Watchtower</a><a href="#file">Key file</a><a href="#cli">CLI</a><a href="#contract">Contract</a><a href="#faq">FAQ</a></div>
 
 <h2 id="start">Quick start</h2>
 <ol class="list">
   <li>Open the <a href="vault.html">Vault</a> page and connect a browser wallet (MetaMask, Rabby…). The app adds the Elysium network if your wallet doesn't have it. You need a little HYPE for gas.</li>
-  <li>Click <b>Generate new key set</b>. It takes a few seconds. Download the key file and store it offline.</li>
+  <li>Click <b>Generate new key set</b> and choose a password (12+ characters). It takes a few seconds. Download the key file and store it offline. The password is never stored: if you forget it, the file can't be opened.</li>
   <li>Click <b>New vault…</b>, optionally enter a guardian address, choose a time-lock and click <b>Deploy vault</b>.</li>
   <li>Deposit HYPE on the <b>Deposit</b> tab, or send any ERC-20 token to the vault address.</li>
 </ol>
-<p>Next time, open the Vault page, load your key file and the app opens your vault automatically. To only watch a vault, paste its address: no key file is needed.</p>
+<p>Next time, open the Vault page, load your key file, enter its password and the app opens your vault automatically. All vaults you opened are listed under <b>Your vaults</b>. To only watch a vault, paste its address: no key file is needed.</p>
 
 <h2 id="send">Send funds</h2>
 <ol class="list">
@@ -60,16 +60,38 @@
   <li>After the time-lock, execute the rotation. The vault switches to the new root, and the app switches to the new keys. Your old key file stops working for this vault.</li>
 </ol>
 
+<h2 id="recovery">Recovery</h2>
+<p>If your key file or password is lost, the guardian can move the vault to a new key set. Prepare this <b>before</b> you need it:</p>
+<ol class="list">
+  <li>Click <b>Lost your key file?</b> → generate a recovery key set with its own password and download it (<code>…-RECOVERY.json</code>). Store it apart from your main key file.</li>
+  <li>Give the recovery code (<code>yekos-recover:&lt;root&gt;:&lt;seed&gt;</code>) to your guardian. It contains only public values.</li>
+  <li>If the main file is lost, the guardian opens the vault's <b>Recovery</b> tab, pastes the code and starts recovery. It waits <b>30 days</b>.</li>
+  <li>During those 30 days the owner sees a warning and can cancel with the old keys. The guardian can't cancel its own replacement, so a hostile guardian can't freeze the vault either.</li>
+  <li>After 30 days anyone executes it, and the recovery key file controls the vault.</li>
+</ol>
+
+<h2 id="history">History and assets</h2>
+<p>The vault page shows every event (queued, executed, cancelled, recovery) with links to the Elyscan explorer, the tokens the vault received with their balances, and the HYPE balance in USD (price from CoinGecko, refreshed every minute).</p>
+
+<h2 id="watchtower">Watchtower</h2>
+<p>A small bot that holds only the guardian key and cancels pending actions that break your rules: recipients or tokens not on an allow-list, amounts above a limit, a shorter time-lock or key rotation. Because a guardian can only cancel, the worst a compromised watchtower can do is cancel your actions. Setup: <code>watchtower/README.md</code> in the repository.</p>
+<pre><code>cd watchtower && npm install
+GUARDIAN_KEY=… VAULTS=0xVAULT ALLOWED_RECIPIENTS=0xA,0xB MAX_NATIVE=5 DRY_RUN=1 npm start</code></pre>
+
 <h2 id="file">Key file format</h2>
 <pre><code>{
-  "format": "yekos-keys", "version": 1,
-  "secret": "0x…32 bytes…",   // never share
+  "format": "yekos-keys", "version": 2,
   "seed":   "0x…32 bytes…",   // public, stored in the vault
   "root":   "0x…32 bytes…",   // public, stored in the vault
   "spent":  { "&lt;root&gt;": [0, 1, 2] },  // one-time keys already used
   "vaults": ["0x…"],          // vaults created with this key set
-  "levels": [[…], …]          // public Merkle tree, speeds up loading
+  "levels": [[…], …],         // public Merkle tree, speeds up loading
+  "crypto": {                 // the secret, encrypted with your password
+    "kdf": "scrypt", "n": 131072, "r": 8, "p": 1, "salt": "0x…",
+    "cipher": "aes-256-gcm", "iv": "0x…", "ciphertext": "0x…"
+  }
 }</code></pre>
+<p>The public fields stay readable so the app can show your vaults before you unlock. Version-1 files (secret in clear) still open; the app asks for a password and saves them encrypted.</p>
 <p>The web app and the CLI read the same file. Files made by the CLI have no <code>levels</code>; the app rebuilds them on load.</p>
 
 <h2 id="cli">Command-line tool</h2>
@@ -84,8 +106,10 @@ node scripts/cli.js create-vault alice --factory 0x… --guardian 0x… --delay-
 node scripts/cli.js status 0xVAULT
 node scripts/cli.js transfer alice 0xVAULT native 0xTO 1000000000000000000
 node scripts/cli.js execute 0xVAULT 0
-node scripts/cli.js cancel alice 0xVAULT 0</code></pre>
-<p>Key files are written to <code>keys/&lt;name&gt;.secret.json</code>, which is ignored by git.</p>
+node scripts/cli.js cancel alice 0xVAULT 0
+node scripts/cli.js start-recovery 0xVAULT 0xNEWROOT 0xNEWSEED   # guardian only
+node scripts/preflight.js                    # read-only simulation on Elysium</code></pre>
+<p>Key files are written to <code>keys/&lt;name&gt;.secret.json</code> (password-encrypted), which is ignored by git. Set <code>YEKOS_PASSWORD</code> to skip the prompt in scripts.</p>
 
 <h2 id="contract">Contract reference</h2>
 <h3>YEkosVault</h3>
@@ -94,7 +118,8 @@ node scripts/cli.js cancel alice 0xVAULT 0</code></pre>
   <tr><td><code>queue(kind, data, leaf, sig, path)</code></td><td>anyone with a valid signature</td><td>Checks the one-time signature and queues the action behind the time-lock.</td></tr>
   <tr><td><code>execute(id)</code></td><td>anyone</td><td>Runs a queued action after its time-lock.</td></tr>
   <tr><td><code>cancelSigned(id, leaf, sig, path)</code></td><td>owner (signature)</td><td>Cancels a pending action immediately.</td></tr>
-  <tr><td><code>cancel(id)</code></td><td>guardian</td><td>Cancels a pending action. The guardian can do nothing else.</td></tr>
+  <tr><td><code>cancel(id)</code></td><td>guardian</td><td>Cancels a pending action, except a guardian change.</td></tr>
+  <tr><td><code>startRecovery(newRoot, newSeed)</code></td><td>guardian</td><td>Queues a switch to a new key set behind a fixed 30-day lock. The owner can cancel it.</td></tr>
   <tr><td><code>messageHash(kind, data, id)</code></td><td>view</td><td>The digest that must be signed.</td></tr>
   <tr><td><code>pending(id)</code>, <code>isLeafUsed(leaf)</code></td><td>view</td><td>State of an action and of a key.</td></tr>
 </table>
@@ -106,6 +131,7 @@ node scripts/cli.js cancel alice 0xVAULT 0</code></pre>
   <tr><td><code>3</code> Guardian</td><td><code>abi.encode(address guardian)</code>; <code>0x0</code> removes it</td></tr>
   <tr><td><code>4</code> Time-lock</td><td><code>abi.encode(uint64 seconds)</code>; 3600 – 2592000</td></tr>
   <tr><td><code>5</code> Cancel</td><td><code>abi.encode(uint256 id)</code>; used by <code>cancelSigned</code></td></tr>
+  <tr><td><code>6</code> Recovery</td><td><code>abi.encode(bytes32 newRoot, bytes32 newSeed)</code>; created by <code>startRecovery</code>, not signed</td></tr>
 </table>
 <h3>Signed message</h3>
 <pre><code>keccak256(abi.encode(
@@ -119,7 +145,8 @@ node scripts/cli.js cancel alice 0xVAULT 0</code></pre>
   <tr><td><code>BadLeaf</code></td><td>Key #255 used for something other than rotation, or an index out of range.</td></tr>
   <tr><td><code>TooEarly</code></td><td>The time-lock hasn't ended.</td></tr>
   <tr><td><code>AlreadyDone</code> / <code>NotFound</code></td><td>The action was already executed or cancelled, or doesn't exist.</td></tr>
-  <tr><td><code>NotGuardian</code></td><td>Only the guardian can call <code>cancel</code>.</td></tr>
+  <tr><td><code>NotGuardian</code></td><td>Only the guardian can call <code>cancel</code> or <code>startRecovery</code>.</td></tr>
+  <tr><td><code>GuardianCannotVeto</code></td><td>The guardian tried to cancel its own replacement.</td></tr>
   <tr><td><code>BadData</code></td><td>Invalid parameters.</td></tr>
   <tr><td><code>TransferFailed</code></td><td>Not enough balance, or the token refused the transfer.</td></tr>
 </table>
@@ -133,6 +160,8 @@ node scripts/cli.js cancel alice 0xVAULT 0</code></pre>
 <p>Yes. Load the latest copy of your key file there. Download it again after signing, and carry that copy back.</p>
 <h3>Can I withdraw immediately in an emergency?</h3>
 <p>No. Every withdrawal waits for the time-lock. That is what protects you if your key file is stolen. Choose the time-lock with that in mind.</p>
+<h3>I forgot my password. What now?</h3>
+<p>The password can't be reset. If you prepared a recovery kit, ask your guardian to start recovery. Otherwise the funds stay locked.</p>
 <h3>Can the YEkos team access my funds?</h3>
 <p>No. There is no admin key and no upgrade mechanism. Only your key file controls your vault.</p>
 

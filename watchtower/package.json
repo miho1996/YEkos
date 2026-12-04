@@ -1,0 +1,11 @@
+{
+  "name": "yekos-watchtower",
+  "version": "0.1.0",
+  "description": "Guardian bot for YEkos vaults: vetoes queued actions that break your rules.",
+  "main": "watchtower.js",
+  "scripts": { "start": "node watchtower.js" },
+  "engines": { "node": ">=18" },
+  "dependencies": { "ethers": "^6.13.0" },
+  "license": "MIT",
+  "private": true
+}
