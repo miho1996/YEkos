@@ -13,7 +13,7 @@ const small = innerWidth < 820 || (navigator.hardwareConcurrency || 8) <= 4;
 
 let heightImg, colorImg, rimImg;
 try {
-  [heightImg, colorImg, rimImg] = await Promise.all([TEX("coin-height.jpg"), TEX("coin-color.jpg"), TEX("coin-rim.png")].map(loadImg));
+  [heightImg, colorImg, rimImg] = await Promise.all([TEX("coin-height.webp"), TEX("coin-color.webp"), TEX("coin-rim.webp")].map(loadImg));
 } catch {
   const { bakeTextures } = await import("./coin-relief.js");   // fallback: draw them here
   const t = await bakeTextures(); heightImg = t.height; colorImg = t.color; rimImg = t.rim;

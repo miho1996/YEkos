@@ -6,9 +6,15 @@
 <title>How it works — Quantsium</title>
 <meta name="description" content="How Quantsium protects funds with hash-based one-time keys, a Merkle key tree and a time-lock.">
 <link rel="icon" href="favicon.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter+Tight:wght@400;500&display=swap" rel="stylesheet">
+<link rel="preload" href="/fonts/inter-tight-latin-5.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/ibm-plex-mono-latin-1.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/fonts/fonts.css">
 <link rel="stylesheet" href="css/site.css">
+<!-- modules:start -->
+<link rel="modulepreload" href="/dist/bg.js">
+<link rel="modulepreload" href="/dist/c-UO7U2IWG.js">
+<link rel="modulepreload" href="/dist/c-H4GN5BWL.js">
+<!-- modules:end -->
 </head>
 <body>
 <header class="top">
@@ -17,7 +23,7 @@
       <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M3 3 L9 9 L15 3 M9 9 V16"/><circle cx="3" cy="3" r="1.3"/><circle cx="15" cy="3" r="1.3"/><circle cx="9" cy="16" r="1.3"/></svg>
     </a>
     <a href="/vault">Vault</a>
-    <a href="/how" class="on">How<span class="long"> it works</span></a>
+    <a href="/how" class="on">How<span class="long">&nbsp;it works</span></a>
     <a href="/security">Security</a>
     <a href="/docs">Docs</a>
   </nav>
@@ -91,6 +97,6 @@
   <span>Quantsium · Elysium 99901</span>
   <span><a href="/how">How it works</a><a href="/security">Security</a><a href="/docs">Docs</a><a href="/legal">Legal</a></span>
 </footer>
-<script type="module" src="js/bg.js"></script>
+<script type="module" src="/dist/bg.js"></script>
 </body>
 </html>

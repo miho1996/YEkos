@@ -22,11 +22,11 @@ const srv = http.createServer((q, r) => {
   const out = await page.evaluate(async (base) => {
     const { bakeTextures } = await import(base + "/js/coin-relief.js");
     const t = await bakeTextures(base + "/emblem.png");
-    // height is grey: JPEG q.95 keeps the relief and is ~5x smaller than PNG
+    // WebP: ~4x smaller than JPEG/PNG at the same visual quality (relief stays sharp at q.95)
     return {
-      "coin-height.jpg": t.height.toDataURL("image/jpeg", 0.95),
-      "coin-color.jpg": t.color.toDataURL("image/jpeg", 0.86),
-      "coin-rim.png": t.rim.toDataURL("image/png"),
+      "coin-height.webp": t.height.toDataURL("image/webp", 0.95),
+      "coin-color.webp": t.color.toDataURL("image/webp", 0.85),
+      "coin-rim.webp": t.rim.toDataURL("image/webp", 0.85),
     };
   }, base);
   fs.mkdirSync(path.join(ROOT, "tex"), { recursive: true });

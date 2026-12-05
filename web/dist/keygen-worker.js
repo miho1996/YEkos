@@ -1,0 +1,1 @@
+import{u as s,v as a}from"./c-P2ZK3D2X.js";import"./c-H4GN5BWL.js";self.onmessage=r=>{try{let e=r.data.secret||s(),o=r.data.seed||s(),c=a(e,o,(t,g)=>{t%8===0&&self.postMessage({progress:t/g})});self.postMessage({keys:c})}catch(e){self.postMessage({error:String(e&&e.message||e)})}};

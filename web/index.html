@@ -6,11 +6,11 @@
 <title>Quantsium — Quantum-resistant vault on Elysium</title>
 <meta name="description" content="A vault on Elysium protected by hash-based, post-quantum one-time keys, a time-lock and a guardian.">
 <link rel="icon" href="favicon.png">
-<link rel="modulepreload" href="vendor/three.module.min.js">
-<link rel="preload" as="image" href="tex/coin-height.jpg">
-<link rel="preload" as="image" href="tex/coin-color.jpg">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter+Tight:wght@400;500&display=swap" rel="stylesheet">
+<link rel="preload" as="image" href="tex/coin-height.webp">
+<link rel="preload" as="image" href="tex/coin-color.webp">
+<link rel="preload" href="/fonts/inter-tight-latin-5.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/ibm-plex-mono-latin-1.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/fonts/fonts.css">
 <style>
   :root {
     --fg: #e9e6df;
@@ -99,6 +99,11 @@
   }
   @media (max-width: 380px) { .nav .long { display: none; } }
 </style>
+<!-- modules:start -->
+<link rel="modulepreload" href="/dist/coin.js">
+<link rel="modulepreload" href="/dist/c-UO7U2IWG.js">
+<link rel="modulepreload" href="/dist/c-H4GN5BWL.js">
+<!-- modules:end -->
 </head>
 <body>
 <canvas id="scene"></canvas>
@@ -114,7 +119,7 @@
         </svg>
       </a>
       <a href="/vault">Vault</a>
-      <a href="/how">How<span class="long"> it works</span></a>
+      <a href="/how">How<span class="long">&nbsp;it works</span></a>
       <a href="/security">Security</a>
       <a href="/docs">Docs</a>
     </nav>
@@ -150,7 +155,7 @@
 </div>
 
 <script type="module">
-import { mountCoin } from "./js/coin.js";
+import { mountCoin } from "/dist/coin.js";
 const { colorImage: col } = await mountCoin(document.getElementById("scene"));
 
 // ---------------------------------------------------------------- side card: rotating facts + mini coin
