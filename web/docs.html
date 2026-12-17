@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Docs — Merkleum</title>
+<title>Docs · Merkleum</title>
 <meta name="description" content="Merkleum user guide, key file format, CLI and contract reference.">
 <link rel="icon" href="favicon.png">
 <link rel="preload" href="/fonts/inter-tight-latin-5.woff2" as="font" type="font/woff2" crossorigin>
@@ -135,7 +135,7 @@ node scripts/preflight.js                    # read-only simulation on Robinhood
   <tr><td><code>1</code> Transfer</td><td><code>abi.encode(address token, address to, uint256 amount)</code>; token <code>0x0</code> = ETH</td></tr>
   <tr><td><code>2</code> Rotate</td><td><code>abi.encode(bytes32 newRoot, bytes32 newSeed)</code>; only with key #255</td></tr>
   <tr><td><code>3</code> Guardian</td><td><code>abi.encode(address guardian)</code>; <code>0x0</code> removes it</td></tr>
-  <tr><td><code>4</code> Time-lock</td><td><code>abi.encode(uint64 seconds)</code>; 3600 – 2592000</td></tr>
+  <tr><td><code>4</code> Time-lock</td><td><code>abi.encode(uint64 seconds)</code>; 3600 to 2592000</td></tr>
   <tr><td><code>5</code> Cancel</td><td><code>abi.encode(uint256 id)</code>; used by <code>cancelSigned</code></td></tr>
   <tr><td><code>6</code> Recovery</td><td><code>abi.encode(bytes32 newRoot, bytes32 newSeed)</code>; created by <code>startRecovery</code>, not signed</td></tr>
 </table>

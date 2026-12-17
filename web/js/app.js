@@ -30,7 +30,7 @@ const ERRORS = {
   BadLeaf: "This one-time key can't be used for this action.",
   LeafUsed: "This one-time key was already used on-chain.",
   BadSignature: "Signature rejected: the key file doesn't match this vault, or another action was queued at the same moment. Try again.",
-  BadData: "Invalid parameters (check the address, or the time-lock is outside 1 hour – 30 days).",
+  BadData: "Invalid parameters (check the address, or the time-lock is outside 1 hour to 30 days).",
   NotFound: "No such action.",
   AlreadyDone: "This action was already executed or cancelled.",
   TooEarly: "The time-lock hasn't expired yet.",
@@ -504,7 +504,7 @@ async function loadVault() {
     const next = st.file.next;
     st.file = { ...newFile(next), vaults: st.file.vaults };
     st.dirty = true;
-    toast("Key rotation executed. Your new key set is now active — download the updated key file.", "ok", 12000);
+    toast("Key rotation executed. Your new key set is now active. Download the updated key file.", "ok", 12000);
   }
   renderVault();
   renderKeys();
