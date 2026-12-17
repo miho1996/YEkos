@@ -41,17 +41,17 @@
 
 <h2 id="start">Quick start</h2>
 <ol class="list">
-  <li>Open the <a href="/vault">Vault</a> page and connect a browser wallet (MetaMask, Rabby…). The app adds the Elysium network if your wallet doesn't have it. You need a little HYPE for gas.</li>
+  <li>Open the <a href="/vault">Vault</a> page and connect a browser wallet (MetaMask, Rabby…). The app adds the Robinhood Chain network if your wallet doesn't have it. You need a little ETH for gas.</li>
   <li>Click <b>Generate new key set</b> and choose a password (12+ characters). It takes a few seconds. Download the key file and store it offline. The password is never stored: if you forget it, the file can't be opened.</li>
   <li>Click <b>New vault…</b>, optionally enter a guardian address, choose a time-lock and click <b>Deploy vault</b>.</li>
-  <li>Deposit HYPE on the <b>Deposit</b> tab, or send any ERC-20 token to the vault address.</li>
+  <li>Deposit ETH on the <b>Deposit</b> tab, or send any ERC-20 token to the vault address.</li>
 </ol>
 <p>Next time, open the Vault page, load your key file, enter its password and the app opens your vault automatically. All vaults you opened are listed under <b>Your vaults</b>. To only watch a vault, paste its address: no key file is needed.</p>
 
 <h2 id="send">Send funds</h2>
 <ol class="list">
   <li>Load your key file and open your vault. The tag <i>Your keys control this vault</i> must be shown.</li>
-  <li>On the <b>Send</b> tab choose HYPE or an ERC-20 token, enter the recipient and the amount, and click <b>Sign &amp; queue transfer</b>.</li>
+  <li>On the <b>Send</b> tab choose ETH or an ERC-20 token, enter the recipient and the amount, and click <b>Sign &amp; queue transfer</b>.</li>
   <li>The app picks an unused one-time key, signs and sends the request. Your wallet asks you to confirm the gas.</li>
   <li>The action appears in <b>Actions</b> as <i>Locked</i> with a countdown. When it shows <i>Ready</i>, click <b>Execute</b>.</li>
   <li>Download the key file again so it records the key you used.</li>
@@ -77,7 +77,7 @@
 </ol>
 
 <h2 id="history">History and assets</h2>
-<p>The vault page shows every event (queued, executed, cancelled, recovery) with links to the Elyscan explorer, the tokens the vault received with their balances, and the HYPE balance in USD (price from CoinGecko, refreshed every minute).</p>
+<p>The vault page shows every event (queued, executed, cancelled, recovery) with links to the Blockscout explorer, the tokens the vault received with their balances, and the ETH balance in USD (price from CoinGecko, refreshed every minute).</p>
 
 <h2 id="watchtower">Watchtower</h2>
 <p>A small bot that holds only the guardian key and cancels pending actions that break your rules: recipients or tokens not on an allow-list, amounts above a limit, a shorter time-lock or key rotation. Because a guardian can only cancel, the worst a compromised watchtower can do is cancel your actions. Setup: <code>watchtower/README.md</code> in the repository.</p>
@@ -114,7 +114,7 @@ node scripts/cli.js transfer alice 0xVAULT native 0xTO 1000000000000000000
 node scripts/cli.js execute 0xVAULT 0
 node scripts/cli.js cancel alice 0xVAULT 0
 node scripts/cli.js start-recovery 0xVAULT 0xNEWROOT 0xNEWSEED   # guardian only
-node scripts/preflight.js                    # read-only simulation on Elysium</code></pre>
+node scripts/preflight.js                    # read-only simulation on Robinhood Chain</code></pre>
 <p>Key files are written to <code>keys/&lt;name&gt;.secret.json</code> (password-encrypted), which is ignored by git. Set <code>YEKOS_PASSWORD</code> to skip the prompt in scripts.</p>
 
 <h2 id="contract">Contract reference</h2>
@@ -132,7 +132,7 @@ node scripts/preflight.js                    # read-only simulation on Elysium</
 <h3>Action kinds</h3>
 <table>
   <tr><th>Kind</th><th>Data</th></tr>
-  <tr><td><code>1</code> Transfer</td><td><code>abi.encode(address token, address to, uint256 amount)</code>; token <code>0x0</code> = HYPE</td></tr>
+  <tr><td><code>1</code> Transfer</td><td><code>abi.encode(address token, address to, uint256 amount)</code>; token <code>0x0</code> = ETH</td></tr>
   <tr><td><code>2</code> Rotate</td><td><code>abi.encode(bytes32 newRoot, bytes32 newSeed)</code>; only with key #255</td></tr>
   <tr><td><code>3</code> Guardian</td><td><code>abi.encode(address guardian)</code>; <code>0x0</code> removes it</td></tr>
   <tr><td><code>4</code> Time-lock</td><td><code>abi.encode(uint64 seconds)</code>; 3600 – 2592000</td></tr>
@@ -159,7 +159,7 @@ node scripts/preflight.js                    # read-only simulation on Elysium</
 
 <h2 id="faq">FAQ</h2>
 <h3>Why do I need a normal wallet at all?</h3>
-<p>Elysium transactions are paid in HYPE from an ordinary account. That account only pays gas. It can't move vault funds.</p>
+<p>Robinhood Chain transactions are paid in ETH from an ordinary account. That account only pays gas. It can't move vault funds.</p>
 <h3>What if I reject the transaction in my wallet?</h3>
 <p>The one-time key is still marked as used, for safety. Nothing else happens. You have 255 keys.</p>
 <h3>Can I use my vault from another computer?</h3>
@@ -174,7 +174,7 @@ node scripts/preflight.js                    # read-only simulation on Elysium</
 <div class="next"><a href="/security"><span>← Previous</span>Security</a><a class="r" href="/vault"><span>Next →</span>Open the vault</a></div>
 </main>
 <footer class="foot mono">
-  <span>Quantsium · Elysium 99901</span>
+  <span>Quantsium · Robinhood Chain 4663</span>
   <span><a href="/how">How it works</a><a href="/security">Security</a><a href="/docs">Docs</a><a href="/legal">Legal</a></span>
 </footer>
 <script type="module" src="/dist/bg.js"></script>

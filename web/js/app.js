@@ -5,6 +5,7 @@ import {
   formatUnits, parseUnits, isAddress, getAddress, ZeroAddress,
 } from "../vendor/ethers.min.js";
 import { VAULT_ABI, VAULT_BYTECODE } from "./contracts.js";
+import { SPAN_ADDR, SPAN_TOPIC, getLogsChunked, findDeployBlock } from "./logs.js";
 import { deriveKey, seal, unseal, isEncrypted, strength } from "./keyfile.js";
 import {
   KIND, KIND_NAME, NATIVE, LEAVES, ROTATION_LEAF, encode, decode, messageHash, sign, verify, leafOf, checkLevels,
@@ -14,9 +15,9 @@ import {
 const params = new URLSearchParams(location.search);
 const DEV_RPC = params.get("rpc"); // local testing: vault.html?rpc=http://127.0.0.1:8545
 const CHAIN = {
-  id: 99901, name: "Elysium", symbol: "HYPE",
-  rpc: DEV_RPC || "https://rpc.elysium.kinetiq.xyz",
-  explorer: DEV_RPC ? null : "https://elyscan.live", // third-party explorer
+  id: 4663, name: "Robinhood Chain", symbol: "ETH",
+  rpc: DEV_RPC || "https://rpc.mainnet.chain.robinhood.com",
+  explorer: DEV_RPC ? null : "https://robinhoodchain.blockscout.com", // Blockscout explorer
 };
 const txLink = (h, label) => CHAIN.explorer ? `<a href="${CHAIN.explorer}/tx/${h}" target="_blank" rel="noopener" class="mono dim">${label}</a>` : `<span class="addr mono dim" data-copy="${h}" title="Copy transaction hash">${label}</span>`;
 const ERC20_ABI = [
@@ -51,7 +52,7 @@ const st = {
   info: null,          // last loaded vault state
   tokens: {},          // token metadata cache
   busy: false,
-  price: null,         // HYPE in USD
+  price: null,         // ETH in USD
   assets: [],          // ERC-20 tokens the open vault has received
   history: [],
 };
@@ -216,7 +217,7 @@ async function switchChain() {
     if (e.code === 4902 || e?.data?.originalError?.code === 4902) {
       await window.ethereum.request({
         method: "wallet_addEthereumChain",
-        params: [{ chainId: hex, chainName: "Elysium", nativeCurrency: { name: "HYPE", symbol: "HYPE", decimals: 18 }, rpcUrls: [CHAIN.rpc] }],
+        params: [{ chainId: hex, chainName: CHAIN.name, nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 }, rpcUrls: [CHAIN.rpc], ...(CHAIN.explorer ? { blockExplorerUrls: [CHAIN.explorer] } : {}) }],
       });
     } else throw e;
   }
@@ -225,7 +226,7 @@ async function switchChain() {
 
 async function signer() {
   if (!st.account) { await connect(); if (!st.account) throw new Error("Connect a wallet first."); }
-  if (!st.chainOk) { await switchChain(); if (!st.chainOk) throw new Error("Switch your wallet to Elysium."); }
+  if (!st.chainOk) { await switchChain(); if (!st.chainOk) throw new Error("Switch your wallet to Robinhood Chain."); }
   return st.wallet.getSigner();
 }
 
@@ -452,7 +453,7 @@ async function openVault(addr) {
 async function doOpen(addr) {
   {
     const code = await st.rp.getCode(addr);
-    if (code === "0x") throw new Error("No contract at this address on Elysium.");
+    if (code === "0x") throw new Error("No contract at this address on Robinhood Chain.");
     st.vault = addr;
     try { await loadVault(); }
     catch (e) { st.vault = null; throw new Error("This address is not a Quantsium vault."); }
@@ -479,9 +480,10 @@ async function loadVault() {
   const outcome = {};
   if (items.some((p) => p.done)) {
     try {
+      const from = await deployBlock(addr, block.number);
       const [ex, ca] = await Promise.all([
-        st.rp.getLogs({ address: st.vault, topics: [iface.getEvent("Executed").topicHash], fromBlock: 0, toBlock: "latest" }),
-        st.rp.getLogs({ address: st.vault, topics: [iface.getEvent("Cancelled").topicHash], fromBlock: 0, toBlock: "latest" }),
+        getLogsChunked(st.rp, { address: addr, topics: [iface.getEvent("Executed").topicHash] }, from, block.number, SPAN_ADDR),
+        getLogsChunked(st.rp, { address: addr, topics: [iface.getEvent("Cancelled").topicHash] }, from, block.number, SPAN_ADDR),
       ]);
       ex.forEach((l) => { outcome[Number(l.topics[1])] = "executed"; });
       ca.forEach((l) => { outcome[Number(l.topics[1])] = "cancelled"; });
@@ -514,9 +516,9 @@ async function fetchPrice() {
   if (DEV_RPC) return null;
   if (st.priceAt && Date.now() - st.priceAt < 60000) return st.price;
   try {
-    const r = await fetch("https://api.coingecko.com/api/v3/simple/price?ids=hyperliquid&vs_currencies=usd");
+    const r = await fetch("https://api.coingecko.com/api/v3/simple/price?ids=ethereum&vs_currencies=usd");
     const j = await r.json();
-    st.price = Number(j?.hyperliquid?.usd) || null;
+    st.price = Number(j?.ethereum?.usd) || null;
     st.priceAt = Date.now();
   } catch {}
   return st.price;
@@ -526,10 +528,40 @@ const TRANSFER_TOPIC = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a
 const pad32 = (a) => "0x" + a.toLowerCase().replace(/^0x/, "").padStart(64, "0");
 const blockTimes = {};
 
+// block the vault was deployed in (cached): log queries start there
+async function deployBlock(addr, latest) {
+  const k = `${chainKey()}.deploy.${addr.toLowerCase()}`;
+  let b = LS.get(k, null);
+  if (b === null) { b = await findDeployBlock(st.rp, addr, iface.getEvent("Rotated").topicHash, latest); LS.set(k, b); }
+  return b;
+}
+
+// Incoming ERC-20 transfers. Without an address filter the RPC allows only 30,000 blocks
+// (about an hour) per query, so the scan is incremental: what was scanned is kept in
+// localStorage, and each refresh continues from there (up to MAX_SCAN chunks at a time).
+const MAX_SCAN = 60;
+const scanning = {};
+function incomingTransfers(addr, from, latest) {
+  const k = `${chainKey()}.in.${addr.toLowerCase()}`;
+  return (scanning[k] ??= (async () => {
+    const c = LS.get(k, { to: from - 1, logs: [] });
+    const start = c.to + 1, end = Math.min(latest, start + MAX_SCAN * SPAN_TOPIC - 1);
+    if (start <= end) {
+      const got = await getLogsChunked(st.rp, { topics: [TRANSFER_TOPIC, null, pad32(addr)] }, start, end, SPAN_TOPIC);
+      c.logs.push(...got.map((l) => ({ address: l.address, topics: [...l.topics], data: l.data, blockNumber: l.blockNumber, index: l.index, transactionHash: l.transactionHash })));
+      c.to = end;
+      LS.set(k, c);
+    }
+    return c.logs;
+  })().finally(() => { delete scanning[k]; }));
+}
+
 async function loadExtras(addr, seq) {
+  const latest = await st.rp.getBlockNumber();
+  const from = await deployBlock(addr, latest);
   const [own, incoming] = await Promise.all([
-    st.rp.getLogs({ address: addr, fromBlock: 0, toBlock: "latest" }).catch(() => null),
-    st.rp.getLogs({ topics: [TRANSFER_TOPIC, null, pad32(addr)], fromBlock: 0, toBlock: "latest" }).catch(() => null),
+    getLogsChunked(st.rp, { address: addr }, from, latest, SPAN_ADDR).catch(() => null),
+    incomingTransfers(addr, from, latest).catch(() => null),
     fetchPrice(),
   ]);
   if (seq !== loadSeq || addr !== st.vault) return;
@@ -568,7 +600,7 @@ function renderAssets() {
   const rows = [`<tr><td class="kind">${CHAIN.symbol} <span class="dim">native</span></td><td class="mono">${fmt(i.bal, 18, 6)}</td><td class="mono">${st.price ? "$" + (Number(formatUnits(i.bal, 18)) * st.price).toLocaleString("en-US", { maximumFractionDigits: 2 }) : "—"}</td></tr>`];
   for (const a of st.assets) rows.push(`<tr><td class="kind">${esc(a.symbol)} <span class="addr dim" data-copy="${a.token}" style="text-transform:none">${short(a.token)}</span></td><td class="mono">${fmt(a.bal, a.decimals, 6)}</td><td class="dim">—</td></tr>`);
   $("assetBody").innerHTML = rows.join("");
-  $("assetNote").textContent = st.price ? `HYPE $${st.price.toLocaleString("en-US")}` : "";
+  $("assetNote").textContent = st.price ? `${CHAIN.symbol} $${st.price.toLocaleString("en-US")}` : "";
   // offer held tokens in the Send form
   const sel = $("sAsset"), cur = sel.value;
   sel.innerHTML = `<option value="native">${CHAIN.symbol} (native)</option>` + st.assets.map((a) => `<option value="${a.token}">${esc(a.symbol)} · ${short(a.token)}</option>`).join("") + `<option value="erc20">Other ERC-20 token…</option>`;

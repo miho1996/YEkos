@@ -10,7 +10,7 @@
 //   node scripts/cli.js cancel <name> <vault> <id>
 //   node scripts/cli.js start-recovery <vault> <newRoot> <newSeed>   (run by the guardian)
 //
-// Env: DEPLOYER_KEY (pays gas, never controls funds), ELYSIUM_RPC (optional),
+// Env: DEPLOYER_KEY (pays gas, never controls funds), ROBINHOOD_RPC (optional),
 //      YEKOS_PASSWORD (optional; otherwise you are asked for the key file password).
 // Key files live in keys/<name>.secret.json (git-ignored), encrypted with your password.
 // They are the same format as the web app's key files. Back them up offline.
@@ -22,7 +22,7 @@ const { KIND, NATIVE, encode, signAction } = require("../lib/vault");
 const keyfile = require("../lib/keyfile");
 const readline = require("readline");
 
-const RPC = process.env.ELYSIUM_RPC || "https://rpc.elysium.kinetiq.xyz";
+const RPC = process.env.ROBINHOOD_RPC || "https://rpc.mainnet.chain.robinhood.com";
 const KEYS_DIR = path.join(__dirname, "..", "keys");
 
 function artifact(name) {

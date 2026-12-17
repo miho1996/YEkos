@@ -1,7 +1,7 @@
 {
   "name": "yekos",
   "version": "1.0.0",
-  "description": "Post-quantum (WOTS) vault on Elysium",
+  "description": "Post-quantum (WOTS) vault on Robinhood Chain",
   "scripts": {
     "test": "hardhat test",
     "compile": "hardhat compile",

@@ -8,9 +8,9 @@ module.exports = {
     settings: { optimizer: { enabled: true, runs: 1000 }, evmVersion: "cancun" },
   },
   networks: {
-    elysium: {
-      url: process.env.ELYSIUM_RPC || "https://rpc.elysium.kinetiq.xyz",
-      chainId: 99901,
+    robinhood: {
+      url: process.env.ROBINHOOD_RPC || "https://rpc.mainnet.chain.robinhood.com",
+      chainId: 4663,
       accounts,
     },
   },

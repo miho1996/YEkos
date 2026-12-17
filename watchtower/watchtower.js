@@ -6,9 +6,9 @@
 // Configuration (environment variables):
 //   GUARDIAN_KEY            private key of the vault's guardian wallet (required unless DRY_RUN=1)
 //   VAULTS                  comma-separated vault addresses to watch (required)
-//   RPC_URL                 default https://rpc.elysium.kinetiq.xyz
+//   RPC_URL                 default https://rpc.mainnet.chain.robinhood.com
 //   ALLOWED_RECIPIENTS      comma-separated addresses; transfers to anyone else are vetoed
-//   MAX_NATIVE              largest HYPE amount per transfer, e.g. "5"; larger ones are vetoed
+//   MAX_NATIVE              largest ETH amount per transfer, e.g. "0.5"; larger ones are vetoed
 //   ALLOWED_TOKENS          comma-separated ERC-20 addresses; transfers of other tokens are vetoed
 //   VETO_DELAY_DECREASE     "1" (default) vetoes any change that shortens the time-lock
 //   VETO_ROTATIONS          "1" vetoes key rotations (default "0")
@@ -32,7 +32,7 @@ const list = (v) => (v || "").split(",").map((x) => x.trim()).filter(Boolean).ma
 
 function loadConfig(env = process.env) {
   const cfg = {
-    rpc: env.RPC_URL || "https://rpc.elysium.kinetiq.xyz",
+    rpc: env.RPC_URL || "https://rpc.mainnet.chain.robinhood.com",
     vaults: list(env.VAULTS),
     allowedRecipients: list(env.ALLOWED_RECIPIENTS),
     allowedTokens: list(env.ALLOWED_TOKENS),
@@ -54,7 +54,7 @@ function evaluate(cfg, action, ctx) {
     const [token, to, amount] = coder.decode(["address", "address", "uint256"], data);
     if (cfg.allowedRecipients.length && !cfg.allowedRecipients.includes(ethers.getAddress(to))) return `recipient ${to} is not on the allow-list`;
     if (token === ethers.ZeroAddress) {
-      if (cfg.maxNative !== null && amount > cfg.maxNative) return `amount ${ethers.formatEther(amount)} HYPE is above MAX_NATIVE`;
+      if (cfg.maxNative !== null && amount > cfg.maxNative) return `amount ${ethers.formatEther(amount)} ETH is above MAX_NATIVE`;
     } else if (cfg.allowedTokens.length && !cfg.allowedTokens.includes(ethers.getAddress(token))) {
       return `token ${token} is not on the allow-list`;
     }

@@ -130,7 +130,7 @@
     <a href="/docs">Docs</a>
   </nav>
   <div class="right mono">
-    <span id="netTag" class="tag">Elysium</span>
+    <span id="netTag" class="tag">Robinhood Chain</span>
     <button class="pill" id="connectBtn">Connect wallet</button>
   </div>
 </header>
@@ -147,7 +147,7 @@
       <p class="hint" style="margin-top:0">Pays gas only. It never controls the vault's funds.</p>
       <div class="stack" style="margin-top:10px">
         <button class="btn block" id="connectBtn2">Connect wallet</button>
-        <button class="btn block hidden" id="switchBtn">Switch to Elysium</button>
+        <button class="btn block hidden" id="switchBtn">Switch to Robinhood Chain</button>
       </div>
       <dl class="kv hidden" id="walletInfo" style="margin-top:12px">
         <dt>Address</dt><dd id="wAddr" class="addr"></dd>
@@ -250,15 +250,15 @@
           </div>
 
           <div class="tabpane on" data-p="deposit">
-            <p class="hint" style="margin-top:0">Send HYPE from your connected wallet, or send any ERC-20 token on Elysium to the vault address.</p>
-            <label for="depAmt">Amount (HYPE)</label>
+            <p class="hint" style="margin-top:0">Send ETH from your connected wallet, or send any ERC-20 token on Robinhood Chain to the vault address.</p>
+            <label for="depAmt">Amount (ETH)</label>
             <input id="depAmt" placeholder="0.0" inputmode="decimal">
-            <button class="btn primary block" style="margin-top:12px" id="depBtn">Deposit HYPE</button>
+            <button class="btn primary block" style="margin-top:12px" id="depBtn">Deposit ETH</button>
           </div>
 
           <form class="tabpane" data-p="send" id="sendForm">
             <label for="sAsset">Asset</label>
-            <select id="sAsset"><option value="native">HYPE (native)</option><option value="erc20">ERC-20 token…</option></select>
+            <select id="sAsset"><option value="native">ETH (native)</option><option value="erc20">ERC-20 token…</option></select>
             <div id="sTokenWrap" class="hidden">
               <label for="sToken">Token address</label>
               <input id="sToken" placeholder="0x…" autocomplete="off" spellcheck="false">
@@ -351,7 +351,7 @@
 </main>
 
 <footer class="foot mono">
-  <span>Quantsium · Elysium 99901</span>
+  <span>Quantsium · Robinhood Chain 4663</span>
   <span><a href="/how">How it works</a><a href="/security">Security</a><a href="/docs">Docs</a><a href="/legal">Legal</a></span>
 </footer>
 

@@ -1,6 +1,6 @@
 // Read-only pre-launch check against the real network: simulates (eth_call, no transaction,
 // no gas spent) deploying a vault, queueing a transfer signed with a one-time key, and a
-// guardian cancel, all on Elysium's actual EVM. Also reports gas price and estimated costs.
+// guardian cancel, all on Robinhood Chain's actual EVM. Also reports gas price and estimated costs.
 //
 //   npx hardhat compile && node scripts/preflight.js [rpc]
 const path = require("path");
@@ -8,7 +8,7 @@ const { ethers } = require("ethers");
 const wots = require("../lib/wots");
 const { KIND, NATIVE, encode, messageHash } = require("../lib/vault");
 
-const RPC = process.argv[2] || process.env.ELYSIUM_RPC || "https://rpc.elysium.kinetiq.xyz";
+const RPC = process.argv[2] || process.env.ROBINHOOD_RPC || "https://rpc.mainnet.chain.robinhood.com";
 const art = (p) => require(path.join(__dirname, "..", "artifacts", "contracts", p));
 
 (async () => {
@@ -35,7 +35,7 @@ const art = (p) => require(path.join(__dirname, "..", "artifacts", "contracts", 
   const ret = await p.call(tx);
   const [vaultAddr, deployGas, queueGas, cancelled] = ethers.AbiCoder.defaultAbiCoder().decode(["address", "uint256", "uint256", "bool"], ret);
   if (vaultAddr !== vault) throw new Error("unexpected vault address");
-  console.log(`vault    deploys on Elysium's EVM: ok (~${deployGas} gas inside the simulation)`);
+  console.log(`vault    deploys on Robinhood Chain's EVM: ok (~${deployGas} gas inside the simulation)`);
   console.log(`sign     one-time signature accepted on-chain: ok (queue ~${queueGas} gas)`);
   console.log(`guardian cancel works: ${cancelled ? "ok" : "FAILED"}`);
 
@@ -45,7 +45,7 @@ const art = (p) => require(path.join(__dirname, "..", "artifacts", "contracts", 
   const deployEst = await p.estimateGas({ from, data: ethers.concat([V.bytecode, vd]) });
   const fee = await p.getFeeData();
   const gp = fee.gasPrice ?? fee.maxFeePerGas ?? 0n;
-  const cost = (g) => `${ethers.formatEther(g * gp)} HYPE`;
+  const cost = (g) => `${ethers.formatEther(g * gp)} ETH`;
   console.log(`gas      price ${ethers.formatUnits(gp, "gwei")} gwei`);
   console.log(`cost     deploy vault ≈ ${deployEst} gas ≈ ${cost(deployEst)}`);
   console.log(`cost     queue a transfer ≈ ${queueGas + 21000n + 30000n} gas ≈ ${cost(queueGas + 51000n)} (incl. base + calldata, approx.)`);

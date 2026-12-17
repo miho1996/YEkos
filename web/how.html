@@ -62,7 +62,7 @@
     <path d="M745 40 H795" stroke-dasharray="4 4"/><rect x="800" y="30" width="20" height="20"/><text x="770" y="72" fill="#8d8a83" stroke="none">public end</text>
   </g>
   <text x="0" y="120" fill="#8d8a83" stroke="none">keccak256(seed ‖ leaf ‖ chain ‖ step ‖ x): every step is tagged, so no hash can be reused elsewhere.</text>
-  <text x="0" y="146" fill="#8d8a83" stroke="none">67 chains × 15 steps per key  ·  ~190k gas to verify on Elysium</text>
+  <text x="0" y="146" fill="#8d8a83" stroke="none">67 chains × 15 steps per key  ·  ~190k gas to verify on Robinhood Chain</text>
 </svg>
 <p><b>Why "one-time"?</b> A signature reveals part of every chain. Two signatures with the same key could reveal enough for someone to sign a third message. So the app marks each key as used <i>before</i> it signs, and never signs with it again.</p>
 
@@ -82,11 +82,11 @@
 <h2 id="params">Parameters</h2>
 <table>
   <tr><th>Item</th><th>Value</th></tr>
-  <tr><td>Network</td><td>Elysium, chain id 99901, gas in HYPE</td></tr>
+  <tr><td>Network</td><td>Robinhood Chain, chain id 4663, gas in ETH</td></tr>
   <tr><td>Signature</td><td>W-OTS, w = 16, keccak256, 67 chains</td></tr>
   <tr><td>Keys per set</td><td>256 (255 for actions + 1 for rotation)</td></tr>
   <tr><td>Time-lock</td><td>1 hour – 30 days</td></tr>
-  <tr><td>Assets</td><td>HYPE and any ERC-20 token on Elysium</td></tr>
+  <tr><td>Assets</td><td>ETH and any ERC-20 token on Robinhood Chain</td></tr>
   <tr><td>Gas</td><td>Verify ≈ 191k · queue a transfer ≈ 346k</td></tr>
   <tr><td>Replay protection</td><td>Every message binds chain id, vault address, key epoch and action id</td></tr>
 </table>
@@ -94,7 +94,7 @@
 <div class="next"><span style="flex:1"></span><a class="r" href="/security"><span>Next →</span>Security</a></div>
 </main>
 <footer class="foot mono">
-  <span>Quantsium · Elysium 99901</span>
+  <span>Quantsium · Robinhood Chain 4663</span>
   <span><a href="/how">How it works</a><a href="/security">Security</a><a href="/docs">Docs</a><a href="/legal">Legal</a></span>
 </footer>
 <script type="module" src="/dist/bg.js"></script>

@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Quantsium — Quantum-resistant vault on Elysium</title>
-<meta name="description" content="A vault on Elysium protected by hash-based, post-quantum one-time keys, a time-lock and a guardian.">
+<title>Quantsium — Quantum-resistant vault on Robinhood Chain</title>
+<meta name="description" content="A vault on Robinhood Chain protected by hash-based, post-quantum one-time keys, a time-lock and a guardian.">
 <link rel="icon" href="favicon.png">
 <link rel="preload" as="image" href="tex/coin-height.webp">
 <link rel="preload" as="image" href="tex/coin-color.webp">
@@ -146,7 +146,7 @@
     <a href="/legal">Legal</a>
     <div class="ticker">
       <span class="live"></span>
-      <span>Elysium · <b>99901</b></span>
+      <span>Robinhood Chain · <b>4663</b></span>
       <span class="opt">W-OTS w=16 · <b>67</b> chains</span>
       <span class="opt"><b>256</b> keys / set</span>
       <span>Block <b id="block">…</b></span>
@@ -173,10 +173,10 @@ setInterval(() => {
   dots.forEach((d, i) => d.classList.toggle("on", i === fi));
 }, 3500);
 
-// live Elysium block number in the ticker
+// live Robinhood Chain block number in the ticker
 async function tickBlock() {
   try {
-    const r = await fetch("https://rpc.elysium.kinetiq.xyz", { method: "POST", headers: { "content-type": "application/json" },
+    const r = await fetch("https://rpc.mainnet.chain.robinhood.com", { method: "POST", headers: { "content-type": "application/json" },
       body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_blockNumber", params: [] }) });
     const j = await r.json();
     document.getElementById("block").textContent = "#" + parseInt(j.result, 16).toLocaleString("en-US");

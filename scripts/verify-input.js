@@ -1,11 +1,11 @@
 // Writes the Solidity standard-JSON input for YEkosVault, for source verification on
-// Sourcify (which supports Elysium, chain 99901) or any explorer that accepts it.
+// Robinhood Chain's Blockscout explorer (chain 4663) or any explorer that accepts it.
 //
 //   npx hardhat compile && node scripts/verify-input.js
 //
-// Then upload verify/YEkosVault.input.json with the contract address at https://sourcify.dev
-// (choose "Elysium"), or use: npx hardhat verify --network elysium <address> <root> <seed> <guardian> <delay>
-// if the Sourcify plugin is enabled.
+// Then open the contract at https://robinhoodchain.blockscout.com/address/<address>,
+// choose "Verify & publish" → "Solidity (Standard JSON input)" and upload
+// verify/YEkosVault.input.json, or use: npx hardhat verify --network robinhood <address> <root> <seed> <guardian> <delay>
 const fs = require("fs");
 const path = require("path");
 

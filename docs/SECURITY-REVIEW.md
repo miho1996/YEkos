@@ -15,7 +15,7 @@ This is the project's own review. **It is not an independent audit.**
 | `Watchtower.test.js` | the guardian bot vetoes rule-breaking actions, leaves the rest, is idempotent, and only logs in dry-run mode |
 
 The web app has an end-to-end browser test against a local chain: key generation, password
-encryption, vault deployment, deposit, transfers (HYPE and a 6-decimal token), execute, signed
+encryption, vault deployment, deposit, transfers (ETH and a 6-decimal token), execute, signed
 cancel, guardian veto, time-lock change, rotation, recovery, wrong password, old key files.
 
 The browser signing code (`web/js/wots.js`) and the key file encryption (`web/js/keyfile.js`)
@@ -47,10 +47,10 @@ Slither 0.11 on `YEkosVault.sol` (solc 0.8.24, cancun). Findings and assessment:
 - Actions queued before a rotation or recovery stay valid. Cancel unwanted ones.
 - The key file password is protected by scrypt (N = 2^17, r = 8, p = 1) and AES-256-GCM. A
   weak password can still be guessed offline by someone who has the file.
-- Elysium itself (sequencer, bridge, wallets) uses classical cryptography.
+- Robinhood Chain itself (sequencer, bridge, wallets) uses classical cryptography.
 
 ## Before handling real value
 
 1. An independent audit of `contracts/`.
 2. A public bug bounty with a stated maximum.
-3. A first deployment with small amounts on Elysium, as in [LAUNCH-CHECKLIST.md](LAUNCH-CHECKLIST.md) (`node scripts/preflight.js` simulates it read-only first).
+3. A first deployment with small amounts on Robinhood Chain, as in [LAUNCH-CHECKLIST.md](LAUNCH-CHECKLIST.md) (`node scripts/preflight.js` simulates it read-only first).

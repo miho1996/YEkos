@@ -24,7 +24,7 @@ The amount depends on severity and impact and is decided case by case.
 In scope: `contracts/`, `lib/`, `web/js/` (key generation, signing, key file encryption),
 `scripts/cli.js`, `watchtower/`.
 
-Out of scope: the Elysium network itself, wallets, third-party RPC providers and explorers,
+Out of scope: the Robinhood Chain network itself, wallets, third-party RPC providers and explorers,
 and attacks that need the owner's key file *and* password.
 
 ## What has been checked
