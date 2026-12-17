@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Quantsium command-line tool.
+// Merkleum command-line tool.
 //
 //   node scripts/cli.js keygen <name>
 //   node scripts/cli.js deploy-factory

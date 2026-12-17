@@ -1,4 +1,4 @@
-// Quantsium vault app. Runs entirely in the browser: keys are generated and used here,
+// Merkleum vault app. Runs entirely in the browser: keys are generated and used here,
 // the connected wallet only pays gas.
 import {
   BrowserProvider, JsonRpcProvider, Contract, ContractFactory, Interface,
@@ -294,7 +294,7 @@ function newFile(k) {
 }
 
 const MOBILE = matchMedia("(pointer: coarse)").matches;
-const keyFileName = (f) => `quantsium-keys-${f.root.slice(2, 10)}.json`;
+const keyFileName = (f) => `merkleum-keys-${f.root.slice(2, 10)}.json`;
 
 /// Phones: some wallet in-app browsers ignore downloads, so offer the system share sheet as well.
 async function shareCurrent() {
@@ -302,7 +302,7 @@ async function shareCurrent() {
   if (!st.dk) { st.dk = await newPassword(); if (!st.dk) return; }
   const text = JSON.stringify(await seal(st.file, st.dk), null, 1);
   const file = new File([text], keyFileName(st.file), { type: "application/json" });
-  try { await navigator.share({ files: [file], title: "Quantsium key file" }); st.dirty = false; renderKeys(); }
+  try { await navigator.share({ files: [file], title: "Merkleum key file" }); st.dirty = false; renderKeys(); }
   catch (e) { if (e.name !== "AbortError") throw e; }
 }
 const canShareFiles = () => { try { return MOBILE && !!navigator.canShare && navigator.canShare({ files: [new File(["x"], "x.json", { type: "application/json" })] }); } catch { return false; } };
@@ -347,7 +347,7 @@ async function onLoadFile(file) {
     let f, dk = null, legacy = false;
     try { f = JSON.parse(await file.text()); } catch { throw new Error("That file isn't valid JSON."); }
     const hex32 = (x) => typeof x === "string" && /^0x[0-9a-fA-F]{64}$/.test(x);
-    if (!hex32(f.seed) || !hex32(f.root)) throw new Error("Not a Quantsium key file.");
+    if (!hex32(f.seed) || !hex32(f.root)) throw new Error("Not a Merkleum key file.");
     if (isEncrypted(f)) {
       for (;;) {
         const pw = await askPassword({ title: "Unlock key file", intro: `<p class="hint" style="margin-top:0">Key set <span class="mono">${short(f.root, 10)}</span></p>` });
@@ -365,7 +365,7 @@ async function onLoadFile(file) {
       if (!dk) return;
       legacy = true;
     }
-    if (!hex32(f.secret)) throw new Error("Not a Quantsium key file (no secret).");
+    if (!hex32(f.secret)) throw new Error("Not a Merkleum key file (no secret).");
     f.spent ||= {}; f.vaults ||= [];
     const t = toast(`<span class="spin"></span> Checking key file…`, "", 0);
     try {
@@ -456,7 +456,7 @@ async function doOpen(addr) {
     if (code === "0x") throw new Error("No contract at this address on Robinhood Chain.");
     st.vault = addr;
     try { await loadVault(); }
-    catch (e) { st.vault = null; throw new Error("This address is not a Quantsium vault."); }
+    catch (e) { st.vault = null; throw new Error("This address is not a Merkleum vault."); }
     rememberVault(addr);
     if (st.file && st.info.root === st.file.root && !st.file.vaults.some((x) => x.toLowerCase() === addr.toLowerCase())) { st.file.vaults.push(addr); st.dirty = true; renderKeys(); }
     history.replaceState(null, "", `#${addr}`);
@@ -857,8 +857,8 @@ async function onRotate() {
     const k = await genKeys($("rotBar"));
     const nf = { ...newFile(k), vaults: [st.vault] };
     await ask("Save the NEW key file", `<p>Download the new key file (protected with your current password) and store it offline <b>before</b> the rotation is signed. Without it, you would lose access to the vault after the rotation.</p>`, "Download new key file", { noCancel: true });
-    downloadFile(await seal(nf, st.dk), `quantsium-keys-${k.root.slice(2, 10)}-NEW.json`);
-    const saved = await ask("Did the download succeed?", `<p>Check that <span class="mono">quantsium-keys-${k.root.slice(2, 10)}-NEW.json</span> is saved. Only continue if it is.</p>`, "Yes, it is saved");
+    downloadFile(await seal(nf, st.dk), `merkleum-keys-${k.root.slice(2, 10)}-NEW.json`);
+    const saved = await ask("Did the download succeed?", `<p>Check that <span class="mono">merkleum-keys-${k.root.slice(2, 10)}-NEW.json</span> is saved. Only continue if it is.</p>`, "Yes, it is saved");
     if (!saved) return;
     st.file.next = { secret: k.secret, seed: k.seed, root: k.root, levels: k.levels };
     st.dirty = true;
@@ -882,7 +882,7 @@ async function onRecoveryKit() {
     const k = await genKeys($("genBar"));
     st.file = newFile(k);
     st.dk = dk;
-    downloadFile(await seal(st.file, dk), `quantsium-keys-${k.root.slice(2, 10)}-RECOVERY.json`);
+    downloadFile(await seal(st.file, dk), `merkleum-keys-${k.root.slice(2, 10)}-RECOVERY.json`);
     st.dirty = false;
     renderKeys();
     const code = `yekos-recover:${k.root}:${k.seed}`;
