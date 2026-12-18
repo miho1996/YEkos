@@ -21,6 +21,8 @@ const CHAIN = {
   rpc: DEV_RPC || "https://rpc.mainnet.chain.robinhood.com",
   explorer: DEV_RPC ? null : "https://robinhoodchain.blockscout.com", // Blockscout explorer
 };
+// WalletConnect project id from cloud.reown.com (public, not a secret). Empty hides WalletConnect.
+const WC_PROJECT_ID = "";
 const txLink = (h, label) => CHAIN.explorer ? `<a href="${CHAIN.explorer}/tx/${h}" target="_blank" rel="noopener" class="mono dim">${label}</a>` : `<span class="addr mono dim" data-copy="${h}" title="Copy transaction hash">${label}</span>`;
 const ERC20_ABI = [
   "function symbol() view returns (string)", "function decimals() view returns (uint8)",
@@ -194,9 +196,17 @@ function useProvider(p) {
 const onAccountsEv = (a) => onAccounts(a);
 const onChainEv = () => onChain();
 
+const WC = { info: { name: "WalletConnect · any wallet, QR or phone", rdns: "walletconnect" }, wc: true };
+async function wcProvider() {
+  const { wcProvider: init } = await import("./wc.js");
+  return init(WC_PROJECT_ID, CHAIN);
+}
+
 async function pickWallet() {
-  const list = [...wallets.values()];
-  if (list.length === 0) return window.ethereum ? { provider: window.ethereum } : null;
+  const injected = [...wallets.values()];
+  if (!injected.length && window.ethereum) injected.push({ info: { name: "Browser wallet", rdns: "" }, provider: window.ethereum });
+  const list = WC_PROJECT_ID && !DEV_RPC ? [...injected, WC] : injected;
+  if (list.length === 0) return null;
   if (list.length === 1) return list[0];
   let chosen = null;
   const p = ask("Choose a wallet", `<div class="stack" style="gap:8px;margin-top:6px">${list.map((w, i) =>
@@ -210,6 +220,14 @@ async function pickWallet() {
 async function connect() {
   const w = await pickWallet();
   if (w === "cancel") return;
+  if (w?.wc) {
+    const p = await wcProvider();
+    if (!p.session) await p.connect();
+    useProvider(p);
+    LS.set("yekos.wallet", "walletconnect");
+    await onAccounts(p.accounts);
+    return;
+  }
   const provider = w?.provider;
   if (!provider) {
     const here = location.host + location.pathname + location.hash;
@@ -229,6 +247,14 @@ async function connect() {
   LS.set("yekos.wallet", w?.info?.rdns || null);
   const accs = await eth.request({ method: "eth_requestAccounts" });
   await onAccounts(accs);
+}
+
+async function disconnect() {
+  try { if (eth?.disconnect && LS.get("yekos.wallet", null) === "walletconnect") await eth.disconnect(); } catch {}
+  if (eth?.removeListener) { eth.removeListener("accountsChanged", onAccountsEv); eth.removeListener("chainChanged", onChainEv); }
+  eth = null; st.wallet = null; st.account = null; st.chainOk = false;
+  LS.set("yekos.wallet", null);
+  renderWallet();
 }
 
 async function onAccounts(accs) {
@@ -274,6 +300,7 @@ async function renderWallet() {
   show("connectBtn2", !on);
   show("switchBtn", on && !st.chainOk);
   show("walletInfo", on);
+  show("disconnectBtn", on);
   $("s1").classList.toggle("done", on && st.chainOk);
   $("walletSt").textContent = !on ? "Not connected" : st.chainOk ? "Connected" : "Wrong network";
   $("walletSt").className = `st mono ${!on ? "dim" : st.chainOk ? "ok" : "warn"}`;
@@ -1068,6 +1095,7 @@ async function renderRecent() {
 // ---------------------------------------------------------------- wiring
 function wire() {
   $("connectBtn").onclick = () => busy(null, "", connect);
+  $("disconnectBtn").onclick = () => disconnect();
   $("connectBtn2").onclick = () => busy($("connectBtn2"), "Connecting…", connect);
   $("switchBtn").onclick = () => busy($("switchBtn"), "Switching…", switchChain);
   $("genBtn").onclick = onGenerate;
@@ -1112,7 +1140,10 @@ async function main() {
   setInterval(tickCountdowns, 1000);
   setInterval(() => { if (st.vault && !st.busy && document.visibilityState === "visible") loadVault().catch(() => {}); }, 20000);
   // reconnect silently to the wallet used last time, if it is still authorised
-  const last = wallets.get(LS.get("yekos.wallet", null))?.provider || (wallets.size <= 1 ? [...wallets.values()][0]?.provider || window.ethereum : null);
+  if (LS.get("yekos.wallet", null) === "walletconnect" && WC_PROJECT_ID) {
+    try { const p = await wcProvider(); if (p.session && p.accounts?.length) { useProvider(p); await onAccounts(p.accounts); } } catch {}
+  }
+  const last = st.account ? null : wallets.get(LS.get("yekos.wallet", null))?.provider || (wallets.size <= 1 ? [...wallets.values()][0]?.provider || window.ethereum : null);
   if (last) {
     try { const a = await last.request({ method: "eth_accounts" }); if (a?.length) { useProvider(last); await onAccounts(a); } } catch {}
   }

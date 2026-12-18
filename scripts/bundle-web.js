@@ -34,6 +34,7 @@ const PAGES = {
     bundle: true, splitting: true, format: "esm", minify: true, target: "es2020",
     outdir: DIST, entryNames: "[name]", chunkNames: "c-[hash]",
     external: ["./coin-relief.js"], plugins: [npmSources], metafile: true, legalComments: "none",
+    define: { global: "globalThis", "process.env.NODE_ENV": "\"production\"" },
   });
   // fallback texture generator, loaded only if the baked textures fail to load
   fs.copyFileSync(path.join(WEB, "js", "coin-relief.js"), path.join(DIST, "coin-relief.js"));
