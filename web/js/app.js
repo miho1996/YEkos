@@ -13,7 +13,9 @@ import {
 
 // ---------------------------------------------------------------- config
 const params = new URLSearchParams(location.search);
-const DEV_RPC = params.get("rpc"); // local testing: vault.html?rpc=http://127.0.0.1:8545
+// local testing only: vault.html?rpc=http://127.0.0.1:8545. Any other host is ignored, so a
+// shared link can't point the app at an RPC that reports a fake vault state.
+const DEV_RPC = /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?\/?$/.test(params.get("rpc") || "") ? params.get("rpc") : null;
 const CHAIN = {
   id: 4663, name: "Robinhood Chain", symbol: "ETH",
   rpc: DEV_RPC || "https://rpc.mainnet.chain.robinhood.com",
@@ -173,35 +175,71 @@ async function tickNetwork() {
   } catch { $("netTag").textContent = `${CHAIN.name} · offline`; $("netTag").className = "tag bad"; }
 }
 
-// ---------------------------------------------------------------- wallet
+// ---------------------------------------------------------------- wallets
+// Browser wallets announce themselves (EIP-6963), so with several extensions installed the
+// user picks one instead of whichever grabbed window.ethereum. Old wallets: window.ethereum.
+const wallets = new Map(); // rdns -> { info, provider }
+addEventListener("eip6963:announceProvider", (e) => { const d = e.detail; if (d?.info?.rdns && d.provider) wallets.set(d.info.rdns, d); });
+dispatchEvent(new Event("eip6963:requestProvider"));
+let eth = null; // the chosen EIP-1193 provider
+
+function useProvider(p) {
+  if (!p || p === eth) return;
+  if (eth?.removeListener) { eth.removeListener("accountsChanged", onAccountsEv); eth.removeListener("chainChanged", onChainEv); }
+  eth = p;
+  st.wallet = new BrowserProvider(eth, "any");
+  eth.on?.("accountsChanged", onAccountsEv);
+  eth.on?.("chainChanged", onChainEv);
+}
+const onAccountsEv = (a) => onAccounts(a);
+const onChainEv = () => onChain();
+
+async function pickWallet() {
+  const list = [...wallets.values()];
+  if (list.length === 0) return window.ethereum ? { provider: window.ethereum } : null;
+  if (list.length === 1) return list[0];
+  let chosen = null;
+  const p = ask("Choose a wallet", `<div class="stack" style="gap:8px;margin-top:6px">${list.map((w, i) =>
+    `<button class="btn block wpick" data-i="${i}" style="display:flex;align-items:center;gap:12px;justify-content:flex-start">${w.info.icon ? `<img src="${esc(w.info.icon)}" width="20" height="20" alt="">` : ""}${esc(w.info.name)}</button>`).join("")}</div>`,
+    "Cancel", { noCancel: true });
+  $("dlgBody").querySelectorAll(".wpick").forEach((b) => { b.onclick = () => { chosen = list[+b.dataset.i]; $("dlgYes").click(); }; });
+  await p;
+  return chosen || "cancel";
+}
+
 async function connect() {
-  if (!window.ethereum) {
+  const w = await pickWallet();
+  if (w === "cancel") return;
+  const provider = w?.provider;
+  if (!provider) {
     const here = location.host + location.pathname + location.hash;
     const body = MOBILE
       ? `<p>Phone browsers have no wallet built in. Open this page inside your wallet app's browser:</p>
         <p class="row" style="gap:8px;margin-top:10px">
           <a class="btn sm" href="https://metamask.app.link/dapp/${here}">Open in MetaMask</a>
-          <a class="btn sm" href="https://link.trustwallet.com/open_url?coin_id=60&url=${encodeURIComponent("https://" + here)}">Open in Trust Wallet</a></p>
+          <a class="btn sm" href="https://link.trustwallet.com/open_url?coin_id=60&url=${encodeURIComponent("https://" + here)}">Open in Trust Wallet</a>
+          <a class="btn sm" href="https://go.cb-w.com/dapp?cb_url=${encodeURIComponent("https://" + here)}">Open in Coinbase Wallet</a></p>
         <p class="hint">Rabby, OKX and others: open their in-app browser and go to <span class="mono">${location.host}/vault</span>. You can still watch a vault without a wallet.</p>`
       : `<p>Install a browser wallet such as MetaMask or Rabby, then reload this page.</p>
         <p class="hint">You can still open a vault and watch its state without a wallet.</p>`;
     await ask("No wallet found", body, "OK", { noCancel: true });
     return;
   }
-  st.wallet = new BrowserProvider(window.ethereum, "any");
-  const accs = await window.ethereum.request({ method: "eth_requestAccounts" });
+  useProvider(provider);
+  LS.set("yekos.wallet", w?.info?.rdns || null);
+  const accs = await eth.request({ method: "eth_requestAccounts" });
   await onAccounts(accs);
 }
 
 async function onAccounts(accs) {
   st.account = accs && accs[0] ? getAddress(accs[0]) : null;
-  if (st.account && !st.wallet) st.wallet = new BrowserProvider(window.ethereum, "any");
+  if (st.account && !eth) useProvider(window.ethereum);
   await onChain();
 }
 
 async function onChain() {
   if (st.account) {
-    const id = Number(await window.ethereum.request({ method: "eth_chainId" }));
+    const id = Number(await eth.request({ method: "eth_chainId" }));
     st.chainOk = id === CHAIN.id;
   } else st.chainOk = false;
   renderWallet();
@@ -212,10 +250,10 @@ async function onChain() {
 async function switchChain() {
   const hex = "0x" + CHAIN.id.toString(16);
   try {
-    await window.ethereum.request({ method: "wallet_switchEthereumChain", params: [{ chainId: hex }] });
+    await eth.request({ method: "wallet_switchEthereumChain", params: [{ chainId: hex }] });
   } catch (e) {
     if (e.code === 4902 || e?.data?.originalError?.code === 4902) {
-      await window.ethereum.request({
+      await eth.request({
         method: "wallet_addEthereumChain",
         params: [{ chainId: hex, chainName: CHAIN.name, nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 }, rpcUrls: [CHAIN.rpc], ...(CHAIN.explorer ? { blockExplorerUrls: [CHAIN.explorer] } : {}) }],
       });
@@ -461,6 +499,8 @@ async function doOpen(addr) {
     if (st.file && st.info.root === st.file.root && !st.file.vaults.some((x) => x.toLowerCase() === addr.toLowerCase())) { st.file.vaults.push(addr); st.dirty = true; renderKeys(); }
     history.replaceState(null, "", `#${addr}`);
     $("openAddr").value = "";
+    // on a phone the vault sits below the setup panels: bring it into view
+    if (innerWidth < 960) $("vaultView").scrollIntoView({ behavior: "smooth", block: "start" });
   }
 }
 
@@ -1061,10 +1101,6 @@ function wire() {
     };
   });
   window.addEventListener("beforeunload", (e) => { if (st.dirty) { e.preventDefault(); e.returnValue = ""; } });
-  if (window.ethereum) {
-    window.ethereum.on?.("accountsChanged", (a) => onAccounts(a));
-    window.ethereum.on?.("chainChanged", () => onChain());
-  }
 }
 
 async function main() {
@@ -1075,8 +1111,10 @@ async function main() {
   setInterval(tickNetwork, 10000);
   setInterval(tickCountdowns, 1000);
   setInterval(() => { if (st.vault && !st.busy && document.visibilityState === "visible") loadVault().catch(() => {}); }, 20000);
-  if (window.ethereum) {
-    try { const a = await window.ethereum.request({ method: "eth_accounts" }); if (a?.length) await onAccounts(a); } catch {}
+  // reconnect silently to the wallet used last time, if it is still authorised
+  const last = wallets.get(LS.get("yekos.wallet", null))?.provider || (wallets.size <= 1 ? [...wallets.values()][0]?.provider || window.ethereum : null);
+  if (last) {
+    try { const a = await last.request({ method: "eth_accounts" }); if (a?.length) { useProvider(last); await onAccounts(a); } } catch {}
   }
   const h = location.hash.slice(1);
   if (isAddress(h)) openVault(h);

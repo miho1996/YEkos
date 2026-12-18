@@ -32,6 +32,8 @@ pre code { background: none; border: 0; padding: 0; }
 .nav a.on::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: 9px; height: 1px; background: var(--fg); }
 .right { display: flex; gap: 14px; align-items: center; font-size: 11px; text-transform: uppercase; }
 .right a { text-decoration: none; }
+.xl { display: inline-grid; place-items: center; width: 32px; height: 32px; border: 1px solid var(--line); border-radius: 50%; opacity: .8; transition: opacity .2s, background .2s; }
+.xl:hover { opacity: 1; background: rgba(255,255,255,.06); }
 .pill { border: 1px solid var(--line); border-radius: 999px; padding: 8px 12px; transition: background .2s; background: none; color: inherit; font: inherit; cursor: pointer; text-transform: uppercase; letter-spacing: .06em; }
 .pill:hover { background: rgba(255,255,255,.06); }
 .menu-btn { display: none; }
@@ -50,9 +52,9 @@ ul.list li, ol.list li { margin: 5px 0; }
 .ok { color: var(--ok); } .warn { color: var(--warn); } .bad { color: var(--bad); }
 
 .grid { display: grid; gap: 14px; }
-.g2 { grid-template-columns: repeat(2, 1fr); }
-.g3 { grid-template-columns: repeat(3, 1fr); }
-.g4 { grid-template-columns: repeat(4, 1fr); }
+.g2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.g4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .box { border: 1px dashed var(--line); padding: 18px; background: var(--panel); }
 .box .n { font-family: "IBM Plex Mono", monospace; font-size: 11px; color: var(--dim); }
 .box h3 { margin-top: 8px; text-transform: uppercase; font-weight: 400; font-size: 14px; letter-spacing: .02em; }
@@ -90,7 +92,7 @@ td code { white-space: nowrap; }
 .box, pre { background: rgba(11,11,10,.7); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
 
 @media (max-width: 860px) {
-  .g2, .g3, .g4 { grid-template-columns: 1fr; }
+  .g2, .g3, .g4 { grid-template-columns: minmax(0, 1fr); }
   .nav { overflow-x: auto; max-width: calc(100vw - 140px); scrollbar-width: none; }
   .nav a { padding: 0 9px; white-space: nowrap; }
   .top { padding: 14px 16px; }

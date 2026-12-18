@@ -46,6 +46,8 @@
   .nav a:hover { opacity: 1; text-decoration: underline; text-underline-offset: 4px; }
   .brand { font-size: 15px; letter-spacing: .04em; text-transform: uppercase; position: absolute; left: 70%; top: 50%; transform: translateY(-50%); }
   .right { display: flex; gap: 14px; align-items: center; font-size: 11px; text-transform: uppercase; }
+  .xl { display: inline-grid; place-items: center; width: 32px; height: 32px; border: 1px solid rgba(233,230,223,.22); border-radius: 50%; opacity: .8; transition: opacity .2s, background .2s; }
+  .xl:hover { opacity: 1; background: rgba(255,255,255,.06); }
   .pill { border: 1px solid var(--line); border-radius: 999px; padding: 8px 12px; transition: background .2s; }
   .pill:hover { background: rgba(255,255,255,.06); }
 
@@ -79,7 +81,7 @@
     .brand { display: none; }
     .nav { overflow-x: auto; max-width: calc(100vw - 52px); scrollbar-width: none; }
     .nav a { padding: 0 9px; white-space: nowrap; }
-    .right a:not(.pill) { display: none; }
+    .right a:not(.pill):not(.xl) { display: none; }
     header { flex-wrap: wrap; gap: 12px; }
     .card { left: 26px; right: 26px; width: auto; bottom: 90px; }
     .tagline { bottom: calc(34% + 150px); }
@@ -125,6 +127,7 @@
     </nav>
     <div class="brand">Merkleum</div>
     <div class="right mono">
+      <a class="xl" href="https://x.com/MerkleumQuant" target="_blank" rel="noopener" aria-label="Merkleum on X" title="Merkleum on X"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></a>
       <a href="https://github.com/miho1996/YEkos" target="_blank" rel="noopener">GitHub</a>
       <a class="pill" href="/vault">Open vault</a>
     </div>
@@ -154,45 +157,6 @@
   </footer>
 </div>
 
-<script type="module">
-import { mountCoin } from "/dist/coin.js";
-const { colorImage: col } = await mountCoin(document.getElementById("scene"));
-
-// ---------------------------------------------------------------- side card: rotating facts + mini coin
-const facts = [
-  ["Code", "Open source · MIT"],
-  ["Signature", "Winternitz · keccak256"],
-  ["Keys", "256 one-time keys per epoch"],
-  ["Safety", "24h time-lock · guardian veto"],
-];
-let fi = 0;
-const chip = document.getElementById("chip"), title = document.getElementById("cardTitle"), dots = [...document.querySelectorAll("#dots i")];
-setInterval(() => {
-  fi = (fi + 1) % facts.length;
-  chip.textContent = facts[fi][0]; title.textContent = facts[fi][1];
-  dots.forEach((d, i) => d.classList.toggle("on", i === fi));
-}, 3500);
-
-// live Robinhood Chain block number in the ticker
-async function tickBlock() {
-  try {
-    const r = await fetch("https://rpc.mainnet.chain.robinhood.com", { method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_blockNumber", params: [] }) });
-    const j = await r.json();
-    document.getElementById("block").textContent = "#" + parseInt(j.result, 16).toLocaleString("en-US");
-  } catch { document.getElementById("block").textContent = "offline"; }
-}
-tickBlock(); setInterval(tickBlock, 5000);
-
-// mini coin: drawn once, then turned by CSS (no per-frame canvas work)
-const thumb = document.getElementById("thumb"), th = thumb.getContext("2d");
-th.fillStyle = "#0b0b0b"; th.fillRect(0, 0, 240, 240);
-th.save(); th.translate(120, 120);
-th.beginPath(); th.arc(0, 0, 105, 0, Math.PI * 2); th.clip();
-th.filter = "grayscale(1) contrast(1.4) brightness(1.9)";
-th.drawImage(col, -105, -105, 210, 210);
-th.restore();
-thumb.classList.add("spin");
-</script>
+<script type="module" src="/js/home.js"></script>
 </body>
 </html>

@@ -10,7 +10,9 @@
 <link rel="stylesheet" href="/fonts/fonts.css">
 <link rel="stylesheet" href="css/site.css">
 <style>
-  .app { max-width: 1240px; margin: 0 auto; padding: 26px; display: grid; grid-template-columns: 340px 1fr; gap: 18px; align-items: start; }
+  .app { max-width: 1240px; margin: 0 auto; padding: 26px; display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 18px; align-items: start; }
+  .app > * { min-width: 0; }
+  #vaultView { scroll-margin-top: 140px; }
   .side { display: flex; flex-direction: column; gap: 14px; position: sticky; top: 92px; }
   .panel { border: 1px dashed var(--line); background: rgba(11,11,10,.74); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); padding: 16px; }
   .panel > .hd { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
@@ -97,12 +99,14 @@
   @keyframes sp { to { transform: rotate(360deg); } }
 
   @media (max-width: 960px) {
-    .app { grid-template-columns: 1fr; padding: 16px; }
+    .app { grid-template-columns: minmax(0, 1fr); padding: 16px; }
     .side { position: static; }
     .stats { grid-template-columns: repeat(2, 1fr); }
     .stats > div:nth-child(2) { border-right: 0; }
     .stats > div:nth-child(-n+2) { border-bottom: 1px dashed var(--line); }
     .keys { grid-template-columns: repeat(16, 1fr); }
+    .tabs { flex-wrap: wrap; overflow-x: visible; }
+    .tabs button { padding: 10px 10px; }
     .pend .opt { display: none; }
     #netTag { display: none; }
     .empty { min-height: 200px; padding: 28px 18px; }
@@ -130,6 +134,7 @@
     <a href="/docs">Docs</a>
   </nav>
   <div class="right mono">
+    <a class="xl" href="https://x.com/MerkleumQuant" target="_blank" rel="noopener" aria-label="Merkleum on X" title="Merkleum on X"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></a>
     <span id="netTag" class="tag">Robinhood Chain</span>
     <button class="pill" id="connectBtn">Connect wallet</button>
   </div>
@@ -352,7 +357,7 @@
 
 <footer class="foot mono">
   <span>Merkleum · Robinhood Chain 4663</span>
-  <span><a href="/how">How it works</a><a href="/security">Security</a><a href="/docs">Docs</a><a href="/legal">Legal</a></span>
+  <span><a href="/how">How it works</a><a href="/security">Security</a><a href="/docs">Docs</a><a href="/legal">Legal</a><a href="https://x.com/MerkleumQuant" target="_blank" rel="noopener">X</a></span>
 </footer>
 
 <dialog id="dlg">
